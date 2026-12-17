@@ -421,7 +421,7 @@ function marksEntryDraw(el){
  <div class="card tw"><table><tr><th>Student</th><th>Internal</th><th>External</th><th>Status</th></tr>${ids(smYear).map(id=>{const d=dr[id]||{},p=pb[id];const has=d.i!=null||d.e!=null;
   const st=p&&p.i==d.i&&p.e==d.e?'<span class="st p">Published</span>':has?'<span class="st a">Draft</span>':p?'<span class="st a">Removal not published</span>':'';
   return `<tr data-id="${id}"><td>${esc(who(id))}</td><td><input class="mk" data-f="i" type="number" min="0" max="${c.ia}" step="any" value="${v(d.i)}"></td><td><input class="mk" data-f="e" type="number" min="0" max="${c.ea}" step="any" value="${v(d.e)}"></td><td>${st}</td></tr>`}).join('')}</table></div>
- <div class="card"><h3>Student mark sheet</h3><p class="mut">See one student's published marks for all subjects in one sheet.</p><div class="row"><div><label>Student</label><select id="vs">${ids(smYear).map(id=>`<option value="${id}">${esc(who(id))}</option>`).join('')}</select></div></div><div class="links"><button class="btn sm" id="vp">View / PDF</button><button class="btn alt sm" id="vx">Excel</button></div></div>
+ <div class="card"><h3>Student mark sheet</h3><p class="mut">Download one student's published marks for all subjects as an Excel mark sheet.</p><div class="row"><div><label>Student</label><select id="vs">${ids(smYear).map(id=>`<option value="${id}">${esc(who(id))}</option>`).join('')}</select></div></div><div class="links"><button class="btn sm" id="vx">Download Excel mark sheet</button></div></div>
  <div class="links"><button class="btn alt" id="dr">Save draft</button><button class="btn pink" id="pu">Publish to students</button></div><p id="msg" class="p"></p>`;
  const collect=()=>{const out={};for(const tr of el.querySelectorAll('tr[data-id]')){const r={};for(const inp of tr.querySelectorAll('input')){
    if(inp.validity.badInput){alert(who(tr.dataset.id)+': enter a number.');inp.focus();return null}
@@ -433,7 +433,7 @@ function marksEntryDraw(el){
    $('#msg').textContent=pub?'Published. Students can now see these marks.':'Draft saved. Students cannot see it yet.'}
   catch(e){b1.disabled=b2.disabled=false;alert(e.message||'Could not save the marks.')}};
  $('#dr').onclick=()=>go(false);$('#pu').onclick=()=>go(true);
- $('#vp').onclick=()=>staffSheet('pdf',$('#vs').value);$('#vx').onclick=()=>staffSheet('xls',$('#vs').value);
+ $('#vx').onclick=()=>staffSheet('xls',$('#vs').value);
  $('#sub').onchange=e=>{smCode=e.target.value;marksEntry(el)};
  $('#yr').onchange=e=>{smYear=+e.target.value;marksEntry(el)};
  el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{smSem=+b.dataset.s;marksEntry(el)})}
@@ -442,16 +442,69 @@ function marksEntryDraw(el){
 /* ---- class-in-charge rules + consolidated mark sheet ---- */
 const SEMYR={1:26,2:26,3:25,4:25,5:24,6:24};
 const semOK=s=>me.role!=='staff'||!me.sid||isHod()||(INCHARGE[SEMYR[s]]||[]).includes(me.sid);
-const SHEETCARD=max=>`<div class="card"><h3>Consolidated mark sheet</h3><p class="mut">All published marks, Semester I to ${ROM[max-1]}, in one sheet.</p><div class="links"><button class="btn sm" data-dl="pdf">Download PDF</button><button class="btn alt sm" data-dl="xls">Download Excel</button></div></div>`;
-function dlSheet(mode,id,get,max){let g=0,gm=0,body='';
- for(let s=1;s<=max;s++){let t=0,tm=0,rows='';
-  COURSES.filter(c=>c.s===s).forEach(c=>{const m=get(c.c);if(!m||(m.i==null&&m.e==null))return;
-   const both=m.i!=null&&m.e!=null,tot=both?m.i+m.e:null;if(both){t+=tot;tm+=c.ia+c.ea}
-   rows+=`<tr><td>${esc(c.c)}</td><td>${esc(c.n)}</td><td>${m.i??'-'} / ${c.ia}</td><td>${m.e??'-'} / ${c.ea}</td><td>${both?+tot.toFixed(2):'-'} / ${c.ia+c.ea}</td></tr>`});
-  if(rows){g+=t;gm+=tm;body+=`<h3>Semester ${ROM[s-1]}</h3><table><tr><th>Code</th><th>Subject</th><th>Internal</th><th>External</th><th>Total</th></tr>${rows}<tr><th colspan="4">Semester total</th><th>${+t.toFixed(2)} / ${tm}</th></tr></table>`}}
- const doc=`<html><head><meta charset="utf-8"><title>Mark sheet ${esc(id)}</title><style>body{font-family:Arial,sans-serif;padding:24px}table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #444;padding:6px 8px;font-size:13px;text-align:left}h2,h3{margin:6px 0}</style></head><body><h2>D.R.B.C.C. Hindu College, Pattabiram</h2><p>Department of Computer Applications · BCA</p><h2>Consolidated Mark Sheet</h2><p><b>${esc(nameOf(id)||'')}</b> · Roll no: ${esc(rollFor(id))} · Login: ${esc(id)}</p>${body||'<p>No marks have been published yet.</p>'}<h3>Grand total: ${+g.toFixed(2)} / ${gm}</h3></body></html>`;
- if(mode==='xls'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'application/vnd.ms-excel'}));a.download='MarkSheet_'+id+'.xls';document.body.appendChild(a);a.click();a.remove()}
- else{const w=window.open('','_blank');if(!w){alert('Allow pop-ups for this site, then try again.');return}w.document.write(doc);w.document.close();w.focus();setTimeout(()=>w.print(),500)}}
+const SHEETCARD=max=>`<div class="card"><h3>Consolidated mark sheet</h3><p class="mut">All published marks, Semester I to ${ROM[max-1]}, in one sheet.</p><div class="links"><button class="btn sm" data-dl="xls">Download Excel mark sheet</button></div></div>`;
+const GRADES=[[90,'O','Outstanding'],[80,'A+','Excellent'],[70,'A','Very Good'],[60,'B+','Good'],[50,'B','Above Average'],[40,'C','Average'],[0,'U','Re-appear']];
+const gradeOf=p=>GRADES.find(g=>p>=g[0]);
+const loadX=()=>window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the Excel maker. Check your internet and try again.'));document.head.appendChild(s)});
+function buildSheet(X,id,get,max){
+ const wb=new X.Workbook(),ws=wb.addWorksheet('Mark Sheet',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
+ ws.columns=[{width:15},{width:40},{width:13},{width:13},{width:15},{width:10}];
+ const NAVY='FF1F2A6B',GOLD='FFF2A900',PALE='FFEEF0FA',FONT='Calibri',thin={style:'thin',color:{argb:'FF555555'}},box={top:thin,left:thin,bottom:thin,right:thin};
+ let r=0;
+ const row=(h)=>{r++;if(h)ws.getRow(r).height=h;return r};
+ const put=(rw,a,b,v,o={})=>{if(a!==b)ws.mergeCells(rw,a,rw,b);const c=ws.getCell(rw,a);c.value=v;c.font=Object.assign({name:FONT,size:11},o.f);c.alignment={vertical:'middle',horizontal:o.al||'center',wrapText:true};
+  if(o.fill)for(let i=a;i<=b;i++)ws.getCell(rw,i).fill={type:'pattern',pattern:'solid',fgColor:{argb:o.fill}};
+  if(o.box)for(let i=a;i<=b;i++)ws.getCell(rw,i).border=box;return c};
+ const rt=(k,v)=>({richText:[{font:{name:FONT,size:11,bold:true},text:k},{font:{name:FONT,size:11},text:v}]});
+ // letterhead
+ put(row(30),2,6,"DHARMAMURTHI RAO BAHADUR CALAVALA CUNNAN CHETTY'S HINDU COLLEGE",{f:{name:'Times New Roman',size:13,bold:true,color:{argb:NAVY}}});
+ put(row(17),2,6,'Pattabiram, Chennai - 600 072',{f:{size:10}});
+ put(row(17),2,6,'Affiliated to the University of Madras · Re-accredited by NAAC',{f:{size:10}});
+ put(row(20),2,6,'Department of Computer Applications · B.C.A.',{f:{size:11,bold:true}});
+ try{const img=wb.addImage({base64:IMG.logo,extension:'jpeg'});ws.addImage(img,{tl:{col:0.25,row:0.15},ext:{width:100,height:95}})}catch(e){}
+ row(6);for(let i=1;i<=6;i++)ws.getCell(r,i).border={bottom:{style:'medium',color:{argb:GOLD}}};
+ put(row(30),1,6,'CONSOLIDATED MARK SHEET',{f:{name:'Times New Roman',size:16,bold:true,color:{argb:'FFFFFFFF'}},fill:NAVY});
+ row(8);
+ const yy=+String(id).slice(0,2),nm=(nameOf(id)||id).toUpperCase();
+ put(row(20),1,3,rt('Name of the Student: ',nm),{al:'left'});put(r,4,6,rt('Roll No: ',rollFor(id)),{al:'left'});
+ put(row(20),1,3,rt('Programme: ','B.C.A. (Bachelor of Computer Applications)'),{al:'left'});put(r,4,6,rt('Batch: ',(2000+yy)+' – '+(2003+yy)),{al:'left'});
+ put(row(20),1,3,rt('Login ID: ',id),{al:'left'});put(r,4,6,rt('Date: ',new Date().toLocaleDateString('en-GB')),{al:'left'});
+ row(8);
+ let g=0,gm=0,any=false;
+ for(let s=1;s<=max;s++){let t=0,tm=0;const rows=[];
+  COURSES.filter(c=>c.s===s).forEach(c=>{const m=get(c.c);if(!m||(m.i==null&&m.e==null))return;const both=m.i!=null&&m.e!=null;if(both){t+=m.i+m.e;tm+=c.ia+c.ea}rows.push([c,m,both])});
+  if(!rows.length)continue;any=true;g+=t;gm+=tm;
+  put(row(22),1,6,'SEMESTER '+ROM[s-1],{f:{bold:true,size:12,color:{argb:'FFFFFFFF'}},fill:'FF3B3FD8',al:'left'});
+  const h=row(20);['Code','Subject','Internal','External','Total','Grade'].forEach((x,i)=>put(h,i+1,i+1,x,{f:{bold:true},fill:'FFFBE7B0',box:true}));
+  rows.forEach(([c,m,both])=>{const rw=row(19),tot=both?m.i+m.e:null,gr=both?gradeOf(tot*100/(c.ia+c.ea))[1]:'-';
+   put(rw,1,1,c.c,{box:true});put(rw,2,2,c.n,{al:'left',box:true});put(rw,3,3,(m.i??'-')+' / '+c.ia,{box:true});put(rw,4,4,(m.e??'-')+' / '+c.ea,{box:true});
+   put(rw,5,5,(both?+tot.toFixed(2):'-')+' / '+(c.ia+c.ea),{box:true});put(rw,6,6,gr,{f:{bold:true,color:{argb:gr==='U'?'FFC93A3A':NAVY}},box:true})});
+  const p=tm?t*100/tm:0,sr=row(20);
+  put(sr,1,4,'Semester total  ('+p.toFixed(2)+'%)',{al:'right',f:{bold:true},fill:PALE,box:true});put(sr,5,5,+t.toFixed(2)+' / '+tm,{f:{bold:true},fill:PALE,box:true});put(sr,6,6,tm?gradeOf(p)[1]:'-',{f:{bold:true},fill:PALE,box:true});
+  row(6)}
+ if(!any){put(row(26),1,6,'No marks have been published yet.',{f:{italic:true}})}
+ else{const P=gm?g*100/gm:0,G=gradeOf(P),gt=row(24);
+  put(gt,1,4,'GRAND TOTAL',{al:'right',f:{bold:true,size:12},fill:'FFFBE7B0',box:true});put(gt,5,5,+g.toFixed(2)+' / '+gm,{f:{bold:true,size:12},fill:'FFFBE7B0',box:true});put(gt,6,6,gm?G[1]:'-',{f:{bold:true,size:12},fill:'FFFBE7B0',box:true});
+  row(8);
+  put(row(22),1,3,rt('Overall percentage: ',P.toFixed(2)+'%'),{al:'left'});put(r,4,6,rt('Overall grade: ',G[1]+' ('+G[2]+')'),{al:'left'});
+  let ua=0;COURSES.forEach(c=>{if(c.s<=max){const m=get(c.c);if(m&&m.i!=null&&m.e!=null&&(m.i+m.e)*100/(c.ia+c.ea)<40)ua++}});
+  put(row(22),1,6,rt('Result: ',ua?ua+' subject(s) to re-appear (grade U)':'All published subjects cleared'),{al:'left'})}
+ row(8);
+ put(row(30),1,6,'Grading scale:  '+GRADES.map(x=>x[1]+' = '+(x[0]?x[0]+'–'+(x[0]===90?100:x[0]+9):'below 40')+' '+x[2]).join('  ·  '),{f:{size:9,color:{argb:'FF555555'}}});
+ row(34);
+ const sg=row(18);put(sg,1,2,'Head of the Department',{f:{size:10,bold:true},box:false});put(sg,5,6,'Principal',{f:{size:10,bold:true}});
+ for(const i of [1,2,5,6])ws.getCell(sg,i).border={top:{style:'thin',color:{argb:'FF555555'}}};
+ put(row(18),1,6,'Computer generated from the BCA Department Portal. Valid only with the signature of the HOD / Principal.',{f:{size:9,italic:true,color:{argb:'FF777777'}}});
+ // outer frame
+ const last=r,fr={style:'medium',color:{argb:NAVY}};
+ for(let i=1;i<=last;i++){const a=ws.getCell(i,1),b=ws.getCell(i,6);a.border=Object.assign({},a.border,{left:fr});b.border=Object.assign({},b.border,{right:fr})}
+ for(let c=1;c<=6;c++){const a=ws.getCell(1,c),b=ws.getCell(last,c);a.border=Object.assign({},a.border,{top:fr});b.border=Object.assign({},b.border,{bottom:fr})}
+ ws.pageSetup.printArea='A1:F'+last;
+ return wb}
+async function dlSheet(mode,id,get,max){
+ try{await loadX();const wb=buildSheet(ExcelJS,id,get,max),buf=await wb.xlsx.writeBuffer();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='MarkSheet_'+id+'.xlsx';document.body.appendChild(a);a.click();a.remove()}
+ catch(e){alert(e.message||'Could not make the mark sheet.')}}
 async function staffSheet(mode,id){const max={26:2,25:4,24:6}[+String(id).slice(0,2)]||6,M={};
  try{await Promise.all(COURSES.filter(c=>c.s<=max).map(async c=>{const r=await rpc('marks_course',{p_course:c.c});const m=r&&r[id];if(m&&(m.pi!=null||m.pe!=null))M[c.c]={i:m.pi==null?null:+m.pi,e:m.pe==null?null:+m.pe}}))}
  catch(e){alert(e.message||'Could not load the marks.');return}
