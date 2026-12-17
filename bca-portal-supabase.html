@@ -133,6 +133,21 @@ a.btn{display:inline-block;text-decoration:none}
 .campus img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:10px;background:var(--line)}
 .campus figcaption{font-weight:600;padding:10px 4px 2px}
 figure.campus{margin:0 0 16px}
+/* ---- 3D-animated developer credits, below the login button (neutral black &amp; white) ---- */
+.credits{margin-top:22px;text-align:center}
+.credits .lbl{display:block;font-size:.72rem;color:var(--mut);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px}
+.credits .names{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 26px;perspective:600px;
+ background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 22px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.credits .n3d{display:inline-block;font-weight:800;font-size:1.02rem;letter-spacing:.2px;color:var(--card);
+ -webkit-text-stroke:.6px var(--ink);
+ text-shadow:1px 1px 0 #9a9a9a,2px 2px 0 #9a9a9a,3px 3px 0 var(--ink),4px 5px 7px rgba(0,0,0,.3);
+ transform-style:preserve-3d;animation:n3dspin 4s ease-in-out infinite}
+.credits .n3d:nth-child(2){animation-delay:.6s}
+@keyframes n3dspin{
+ 0%,100%{transform:perspective(600px) rotateX(8deg) rotateY(-8deg) translateY(0)}
+ 50%{transform:perspective(600px) rotateX(-4deg) rotateY(8deg) translateY(-3px)}
+}
+@media (prefers-reduced-motion:reduce){.credits .n3d{animation:none;transform:none}}
 </style>
 </head>
 <body>
@@ -146,6 +161,7 @@ figure.campus{margin:0 0 16px}
   <label class="eye"><input type="checkbox" id="show"> Show password</label>
   <div class="err" id="err"></div>
   <button class="btn" id="go" style="width:100%;margin-top:6px">Log in</button>
+  <div class="credits"><span class="lbl">Developed by</span><div class="names"><span class="n3d">Madhumitha S</span><span class="n3d">Swetha P</span></div></div>
  </div>
 </div>
 <div id="app" hidden>
@@ -299,18 +315,29 @@ tt(el){const ST={KJ:'Jayshree',RS:'Suresh',MP:'HOD',JS:'Seethalakshmi',GD:'Deepa
  ${TT.map((r,i)=>`<tr><th>${RO[i]}</th>${r.map(c=>{const x=cell(c);const hit=f&&x.s.includes(f);return`<td class="${hit?'tthit':f&&x.s.length?'ttdim':''}">${x.h}</td>`}).join('')}</tr>`).join('')}</table>
  <p class="mut" style="margin-top:10px">Staff: ${Object.entries(ST).map(([k,v])=>`${k} = ${esc(v)}${k==='MP'?' (HOD)':''}`).join(' · ')}</p></div>`;
   $('#ttf').onchange=e=>draw(e.target.value)};draw('')},
-async mon(el){let y=26,sel=today();const live=mkLive();
+async mon(el){const ay0=yearsIcanSee();let y=ay0[0]||26,sel=today();const live=mkLive();
  const draw=async()=>{
+  const ay=yearsIcanSee();if(!ay.includes(y))y=ay[0]||26;
   el.innerHTML='<div class="card mut">Loading attendance…</div>';
   let R;try{R=await rpc('att_day',{p_day:sel,p_year:y})}catch(e){if(live())errBox(el,e);return}
   if(!live())return;
   const day={};(R.rows||[]).forEach(x=>{(day[x.roll]=day[x.roll]||[null,null,null,null,null])[x.hour-1]={t:x.t,p:x.photo||''}});
   PCT={days:R.total_days||0,counts:R.counts||{}};
   const list=rollsOf(y);
-  const rows=list.map(id=>{const r=day[id]||[];const ph=PHOTO[id];return`<tr><td>${esc(id)}</td><td>${ph?`<img class="th" src="${ph}" alt="">`:''}${esc(NAMES[id]||'')}</td>`+[0,1,2,3,4].map(i=>r[i]?`<td class="p"><img class="lv" src="${esc(r[i].p)}" alt=""><small>${esc(r[i].t)}</small></td>`:'<td class="a">A</td>').join('')+`<td>${pct(id)}%</td></tr>`}).join('');
+  const canEdit=staff();
+  const cellHtml=(id,i,r)=>{const p=PERIODS[i];
+   if(r)return`<td class="p"><img class="lv" src="${esc(r.p)}" alt=""><small>${esc(r.t)}</small>${canEdit?`<br><button class="btn alt sm" data-absent="${id}|${p.n}">Mark absent</button>`:''}</td>`;
+   return`<td class="a">A${canEdit?`<br><button class="btn sm" data-present="${id}|${p.n}">Mark present</button>`:''}</td>`};
+  const rows=list.map(id=>{const r=day[id]||[];const ph=PHOTO[id];return`<tr><td>${esc(id)}</td><td>${ph?`<img class="th" src="${ph}" alt="">`:''}${esc(NAMES[id]||'')}</td>`+[0,1,2,3,4].map(i=>cellHtml(id,i,r[i])).join('')+`<td>${pct(id)}%</td></tr>`}).join('');
   const pc=list.filter(id=>(day[id]||[]).some(Boolean)).length;
-  el.innerHTML=`<div class="card"><div class="row"><div><label>Year</label><select id="y">${[26,25,24].map(v=>`<option value="${v}" ${v===y?'selected':''}>${YR[v]} (${v}CA roll nos.)</option>`).join('')}</select></div><div><label>Date</label><input type="date" id="dt" value="${sel}"></div></div><p><b class="p">${pc} present</b> · <b class="a">${list.length-pc} absent</b> · ${list.length} total</p></div><div class="card tw"><table><tr><th>ID</th><th>Name</th>${PERIODS.map(p=>`<th>H${p.n}</th>`).join('')}<th>Overall</th></tr>${rows}</table></div>`;
-  $('#y').onchange=e=>{y=+e.target.value;draw()};$('#dt').onchange=e=>{sel=e.target.value||today();draw()}};
+  el.innerHTML=`<div class="card"><div class="row"><div><label>Year</label><select id="y">${ay.map(v=>`<option value="${v}" ${v===y?'selected':''}>${YR[v]} (${v}CA roll nos.)</option>`).join('')}</select></div><div><label>Date</label><input type="date" id="dt" value="${sel}"></div></div><p><b class="p">${pc} present</b> · <b class="a">${list.length-pc} absent</b> · ${list.length} total</p>${canEdit?'<p class="mut">Tap Mark present / Mark absent to correct a student’s attendance for an hour.</p>':''}<div class="links"><button class="btn sm" id="attx">Download Excel</button></div><p class="err" id="attxmsg"></p></div><div class="card tw"><table><tr><th>ID</th><th>Name</th>${PERIODS.map(p=>`<th>H${p.n}</th>`).join('')}<th>Overall</th></tr>${rows}</table></div>`;
+  $('#y').onchange=e=>{y=+e.target.value;draw()};$('#dt').onchange=e=>{sel=e.target.value||today();draw()};
+  $('#attx').onclick=()=>dlAttXlsx(list,day,y,sel,$('#attx'),$('#attxmsg'));
+  if(canEdit)el.querySelectorAll('[data-present],[data-absent]').forEach(b=>b.onclick=async()=>{
+   const present=!!b.dataset.present,[roll,hour]=(b.dataset.present||b.dataset.absent).split('|');
+   b.disabled=true;
+   try{await rpc('att_staff_set',{p_roll:roll,p_day:sel,p_hour:+hour,p_present:present});draw()}
+   catch(e){alert(e.message||'Could not update this student\'s attendance. The att_staff_set database function may not be set up yet.');b.disabled=false}})};
  draw()},
 qp(el){el.classList.add('wide');
  try{localStorage.setItem('drbccc-qb-auth',me.role==='staff'?'BCA2026':me.id)}catch(e){}
@@ -404,25 +431,41 @@ function marksView(el){
  const list=COURSES.filter(c=>c.s===smSem);
  el.innerHTML=SHEETCARD(max)+`<div class="chips">${ROM.map((r,i)=>`<button class="chip" data-s="${i+1}" aria-pressed="${smSem===i+1}" ${i+1>max?'disabled':''}>Semester ${r}</button>`).join('')}</div>`+
  list.map(c=>{const m=(PB[c.c]||{})[me.id];
-  const sc=m?`<div class="score"><span>Internal: <b>${m.i??'-'}</b> / ${c.ia}</span><span>External: <b>${m.e??'-'}</b> / ${c.ea}</span>${m.i!=null&&m.e!=null?`<span class="t">Total: ${+(m.i+m.e).toFixed(2)} / ${c.ia+c.ea}</span>`:''}</div>`:'<p class="mut">Marks not published yet.</p>';
+  const both=m&&m.i!=null&&m.e!=null,pf=both?passOf(m.i+m.e,c.ia+c.ea):'';
+  const sc=m?`<div class="score"><span>Internal: <b>${m.i??'-'}</b> / ${c.ia}</span><span>External: <b>${m.e??'-'}</b> / ${c.ea}</span>${both?`<span class="t">Total: ${+(m.i+m.e).toFixed(2)} / ${c.ia+c.ea}</span><span class="${pf==='Pass'?'p':'a'}"><b>${pf}</b></span>`:''}</div>`:'<p class="mut">Marks not published yet.</p>';
   const u=(c.u||[]).length?`<details><summary>${c.u.length} units</summary>${c.u.map((t,i)=>`<b>Unit ${ROM[i]}</b><ul>${t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('')}</details>`:(c.p||[]).length?`<details><summary>${c.p.length} practical exercises</summary><ol>${c.p.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`:'';
   return `<div class="card"><span class="code">${esc(c.c)}</span><h3 style="margin-top:6px">${esc(c.n)}</h3>${sc}${u}<button class="btn alt sm" data-q="${esc(c.c)}">Open in Question Bank</button></div>`}).join('');
  el.onclick=e=>{const s=e.target.closest('[data-s]'),q=e.target.closest('[data-q]'),d=e.target.closest('[data-dl]');
-  if(d)dlSheet(d.dataset.dl,me.id,c=>(PB[c]||{})[me.id],max);
+  if(d)dlSheet(d.dataset.dl,me.id,c=>(PB[c]||{})[me.id],max,$('#psz').value);
   if(s&&!s.disabled){smSem=+s.dataset.s;marksView(el)}
   if(q){qpJump=q.dataset.q;refresh('qp')}}}
+async function dlSubjectXlsx(course,year,dr,pb,c,btn,msg){btn.disabled=true;msg.textContent='Preparing the file…';
+ try{await loadX();
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Marks',{views:[{showGridLines:false}]});
+  ws.columns=[{header:'Roll No',width:14},{header:'Student',width:28},{header:'Internal',width:12},{header:'External',width:12},{header:'Total',width:12},{header:'%',width:10},{header:'Result',width:10}];
+  ws.getRow(1).font={bold:true};
+  ids(year).forEach(id=>{const d=dr[id]||{},both=d.i!=null&&d.e!=null,tot=both?d.i+d.e:null,max=c.ia+c.ea,pc=both?tot*100/max:null;
+   ws.addRow([rollFor(id),who(id),d.i??'-',d.e??'-',both?+tot.toFixed(2):'-',pc!=null?pc.toFixed(2)+'%':'-',pc!=null?passOf(tot,max):'-'])});
+  const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='Marks_'+course+'_'+year+'BCA_'+today()+'.xlsx';document.body.appendChild(a);a.click();a.remove();msg.textContent=''}
+ catch(e){msg.textContent=e.message||'Could not make the Excel sheet.'}
+ finally{btn.disabled=false}}
 function marksEntryDraw(el){
+ const allowYrs=yearsIcanSee();if(!allowYrs.includes(smYear))smYear=allowYrs[0]||26;
  let list=COURSES.filter(c=>c.s===smSem);if(!list.some(c=>c.c===smCode))smCode=list[0].c;
  const c=list.find(x=>x.c===smCode),dr=SM[smCode]||{},pb=PB[smCode]||{};
  const v=x=>x==null?'':x;
  el.innerHTML=`<div class="chips">${ROM.map((r,i)=>`<button class="chip" data-s="${i+1}" aria-pressed="${smSem===i+1}" ${semOK(i+1)?'':'disabled'}>Semester ${r}</button>`).join('')}</div>
- <div class="card"><div class="row"><div><label>Subject with code</label><select id="sub">${list.map(x=>`<option value="${esc(x.c)}" ${x.c===smCode?'selected':''}>${esc(x.c)} - ${esc(x.n)}</option>`).join('')}</select></div><div><label>Batch</label><select id="yr">${[26,25,24].map(y=>`<option value="${y}" ${y===smYear?'selected':''}>${YR[y]} (${y} BCA)</option>`).join('')}</select></div></div>
- <p class="mut">Internal is out of ${c.ia}, external out of ${c.ea}. Leave a student blank if they don't take this subject. Students see marks only after you tap Publish.</p></div>
- <div class="card tw"><table><tr><th>Student</th><th>Internal</th><th>External</th><th>Status</th></tr>${ids(smYear).map(id=>{const d=dr[id]||{},p=pb[id];const has=d.i!=null||d.e!=null;
+ <div class="card"><div class="row"><div><label>Subject with code</label><select id="sub">${list.map(x=>`<option value="${esc(x.c)}" ${x.c===smCode?'selected':''}>${esc(x.c)} - ${esc(x.n)}</option>`).join('')}</select></div><div><label>Batch</label><select id="yr">${allowYrs.map(y=>`<option value="${y}" ${y===smYear?'selected':''}>${YR[y]} (${y} BCA)</option>`).join('')}</select></div></div>
+ <p class="mut">Internal is out of ${c.ia}, external out of ${c.ea}. Leave a student blank if they don't take this subject. Students see marks only after you tap Publish. Pass is 35% of the subject total.</p></div>
+ <div class="card tw"><table><tr><th>Student</th><th>Internal</th><th>External</th><th>Status</th><th>Result</th></tr>${ids(smYear).map(id=>{const d=dr[id]||{},p=pb[id];const has=d.i!=null||d.e!=null;
   const st=p&&p.i==d.i&&p.e==d.e?'<span class="st p">Published</span>':has?'<span class="st a">Draft</span>':p?'<span class="st a">Removal not published</span>':'';
-  return `<tr data-id="${id}"><td>${esc(who(id))}</td><td><input class="mk" data-f="i" type="number" min="0" max="${c.ia}" step="any" value="${v(d.i)}"></td><td><input class="mk" data-f="e" type="number" min="0" max="${c.ea}" step="any" value="${v(d.e)}"></td><td>${st}</td></tr>`}).join('')}</table></div>
- <div class="card"><h3>Student mark sheet</h3><p class="mut">Download one student's published marks for all subjects as an Excel mark sheet.</p><div class="row"><div><label>Student</label><select id="vs">${ids(smYear).map(id=>`<option value="${id}">${esc(who(id))}</option>`).join('')}</select></div></div><div class="links"><button class="btn sm" id="vx">Download Excel mark sheet</button></div></div>
+  const both=d.i!=null&&d.e!=null,res=both?passOf(d.i+d.e,c.ia+c.ea):'';
+  return `<tr data-id="${id}"><td>${esc(who(id))}</td><td><input class="mk" data-f="i" type="number" min="0" max="${c.ia}" step="any" value="${v(d.i)}"></td><td><input class="mk" data-f="e" type="number" min="0" max="${c.ea}" step="any" value="${v(d.e)}"></td><td>${st}</td><td>${res?`<span class="${res==='Pass'?'p':'a'}">${res}</span>`:'-'}</td></tr>`}).join('')}</table></div>
+ <div class="card"><h3>Download for staff</h3><p class="mut">All ${esc(YR[smYear])} students' ${esc(smCode)} marks, in one Excel sheet - no need to open each student one at a time.</p><button class="btn sm" id="subx">Download Excel (this subject, all students)</button><p class="err" id="subxmsg"></p></div>
+ <div class="card"><h3>Student mark sheet</h3><p class="mut">Download one student's published marks for all subjects as an Excel mark sheet.</p><div class="row"><div><label>Student</label><select id="vs">${ids(smYear).map(id=>`<option value="${id}">${esc(who(id))}</option>`).join('')}</select></div></div><label>Paper size for printing</label><div class="links"><select id="vpsz" style="width:auto;margin-right:8px" aria-label="Paper size"><option>A4</option><option>A3</option><option>A2</option><option>B5</option><option>Letter</option></select><button class="btn sm" id="vx">Download Excel mark sheet</button></div></div>
  <div class="links"><button class="btn alt" id="dr">Save draft</button><button class="btn pink" id="pu">Publish to students</button></div><p id="msg" class="p"></p>`;
+ $('#subx').onclick=()=>dlSubjectXlsx(smCode,smYear,dr,pb,c,$('#subx'),$('#subxmsg'));
  const collect=()=>{const out={};for(const tr of el.querySelectorAll('tr[data-id]')){const r={};for(const inp of tr.querySelectorAll('input')){
    if(inp.validity.badInput){alert(who(tr.dataset.id)+': enter a number.');inp.focus();return null}
    if(inp.value==='')continue;const n=+inp.value;
@@ -433,7 +476,7 @@ function marksEntryDraw(el){
    $('#msg').textContent=pub?'Published. Students can now see these marks.':'Draft saved. Students cannot see it yet.'}
   catch(e){b1.disabled=b2.disabled=false;alert(e.message||'Could not save the marks.')}};
  $('#dr').onclick=()=>go(false);$('#pu').onclick=()=>go(true);
- $('#vx').onclick=()=>staffSheet('xls',$('#vs').value);
+ $('#vx').onclick=()=>staffSheet('xls',$('#vs').value,$('#vpsz').value);
  $('#sub').onchange=e=>{smCode=e.target.value;marksEntry(el)};
  $('#yr').onchange=e=>{smYear=+e.target.value;marksEntry(el)};
  el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{smSem=+b.dataset.s;marksEntry(el)})}
@@ -442,13 +485,29 @@ function marksEntryDraw(el){
 /* ---- class-in-charge rules + consolidated mark sheet ---- */
 const SEMYR={1:26,2:26,3:25,4:25,5:24,6:24};
 const semOK=s=>me.role!=='staff'||!me.sid||isHod()||(INCHARGE[SEMYR[s]]||[]).includes(me.sid);
-const SHEETCARD=max=>`<div class="card"><h3>Consolidated mark sheet</h3><p class="mut">All published marks, Semester I to ${ROM[max-1]}, in one sheet.</p><div class="links"><button class="btn sm" data-dl="xls">Download Excel mark sheet</button></div></div>`;
+const SHEETCARD=max=>`<div class="card"><h3>Consolidated mark sheet</h3><p class="mut">All published marks, Semester I to ${ROM[max-1]}, in one sheet.</p><label>Paper size for printing</label><div class="links"><select id="psz" style="width:auto;margin-right:8px" aria-label="Paper size"><option>A4</option><option>A3</option><option>A2</option><option>B5</option><option>Letter</option></select><button class="btn sm" data-dl="xls">Download Excel mark sheet</button></div></div>`;
 const GRADES=[[90,'O','Outstanding'],[80,'A+','Excellent'],[70,'A','Very Good'],[60,'B+','Good'],[50,'B','Above Average'],[40,'C','Average'],[0,'U','Re-appear']];
 const gradeOf=p=>GRADES.find(g=>p>=g[0]);
+/* Pass/Fail at 35% of the total for that subject (internal + external) */
+const passOf=(got,max)=>max&&got*100/max>=35?'Pass':'Fail';
+const yearsIcanSee=()=>(staff()&&me.sid&&!isHod())?certYears():[26,25,24];
 const loadX=()=>window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the Excel maker. Check your internet and try again.'));document.head.appendChild(s)});
-function buildSheet(X,id,get,max){
+/* ---- one Excel sheet with the whole day's attendance for a batch (staff) ---- */
+async function dlAttXlsx(list,day,y,sel,btn,msg){btn.disabled=true;msg.textContent='Preparing the file…';
+ try{await loadX();
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Attendance',{views:[{showGridLines:false}]});
+  ws.columns=[{header:'Roll No',width:14},{header:'Name',width:26},...PERIODS.map(p=>({header:'Hour '+p.n,width:12})),{header:'Overall %',width:12}];
+  ws.getRow(1).font={bold:true};
+  list.forEach(id=>{const r=day[id]||[];
+   ws.addRow([id,NAMES[id]||'',...[0,1,2,3,4].map(i=>r[i]?('Present'+(r[i].t?' ('+r[i].t+')':'')):'Absent'),pct(id)+'%'])});
+  const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='Attendance_'+YR[y].replace(/\s+/g,'')+'_'+sel+'.xlsx';document.body.appendChild(a);a.click();a.remove();msg.textContent=''}
+ catch(e){msg.textContent=e.message||'Could not make the Excel sheet.'}
+ finally{btn.disabled=false}}
+const PAPERS={A4:{c:9,w:8.27,h:11.69},A3:{c:8,w:11.69,h:16.54},A2:{c:66,w:16.54,h:23.39},B5:{c:13,w:7.17,h:10.12},Letter:{c:1,w:8.5,h:11}};
+function buildSheet(X,id,get,max,paper){const pp=PAPERS[paper]||PAPERS.A4;
  const wb=new X.Workbook(),ws=wb.addWorksheet('Mark Sheet',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
- ws.columns=[{width:15},{width:40},{width:13},{width:13},{width:15},{width:10}];
+ ws.columns=[{width:15},{width:40},{width:13},{width:13},{width:15},{width:14}];
  const NAVY='FF1F2A6B',GOLD='FFF2A900',PALE='FFEEF0FA',FONT='Calibri',thin={style:'thin',color:{argb:'FF555555'}},box={top:thin,left:thin,bottom:thin,right:thin};
  let r=0;
  const row=(h)=>{r++;if(h)ws.getRow(r).height=h;return r};
@@ -466,9 +525,13 @@ function buildSheet(X,id,get,max){
  put(row(30),1,6,'CONSOLIDATED MARK SHEET',{f:{name:'Times New Roman',size:16,bold:true,color:{argb:'FFFFFFFF'}},fill:NAVY});
  row(8);
  const yy=+String(id).slice(0,2),nm=(nameOf(id)||id).toUpperCase();
- put(row(20),1,3,rt('Name of the Student: ',nm),{al:'left'});put(r,4,6,rt('Roll No: ',rollFor(id)),{al:'left'});
- put(row(20),1,3,rt('Programme: ','B.C.A. (Bachelor of Computer Applications)'),{al:'left'});put(r,4,6,rt('Batch: ',(2000+yy)+' – '+(2003+yy)),{al:'left'});
- put(row(20),1,3,rt('Login ID: ',id),{al:'left'});put(r,4,6,rt('Date: ',new Date().toLocaleDateString('en-GB')),{al:'left'});
+ const ph=(typeof PHOTO!=='undefined'&&PHOTO[rollFor(id)])||'';
+ put(row(26),1,3,rt('Name of the Student: ',nm),{al:'left'});put(r,4,5,rt('Roll No: ',rollFor(id)),{al:'left'});
+ put(row(26),1,3,rt('Programme: ','B.C.A. (Bachelor of Computer Applications)'),{al:'left'});put(r,4,5,rt('Batch: ',(2000+yy)+' – '+(2003+yy)),{al:'left'});
+ put(row(26),1,3,rt('Login ID: ',id),{al:'left'});put(r,4,5,rt('Date: ',new Date().toLocaleDateString('en-GB')),{al:'left'});
+ ws.mergeCells(r-2,6,r,6);for(let i=r-2;i<=r;i++)ws.getCell(i,6).border=box;
+ if(ph){try{const m=/^data:image\/(\w+);/.exec(ph),pid=wb.addImage({base64:ph,extension:m&&m[1]==='png'?'png':'jpeg'});ws.addImage(pid,{tl:{col:5.12,row:r-3+0.06},ext:{width:80,height:98}})}catch(e){}}
+ else put(r-2,6,6,'Photo',{f:{size:9,color:{argb:'FF999999'}}});
  row(8);
  let g=0,gm=0,any=false;
  for(let s=1;s<=max;s++){let t=0,tm=0;const rows=[];
@@ -499,17 +562,69 @@ function buildSheet(X,id,get,max){
  const last=r,fr={style:'medium',color:{argb:NAVY}};
  for(let i=1;i<=last;i++){const a=ws.getCell(i,1),b=ws.getCell(i,6);a.border=Object.assign({},a.border,{left:fr});b.border=Object.assign({},b.border,{right:fr})}
  for(let c=1;c<=6;c++){const a=ws.getCell(1,c),b=ws.getCell(last,c);a.border=Object.assign({},a.border,{top:fr});b.border=Object.assign({},b.border,{bottom:fr})}
- ws.pageSetup.printArea='A1:F'+last;
+ let hp=0;for(let i=1;i<=last;i++)hp+=ws.getRow(i).height||15;
+ const ws1=(pp.w-1)/8.75,hs1=(pp.h-1.3)/(hp/72),sc=Math.max(30,Math.min(400,Math.floor(Math.min(ws1,Math.max(hs1,ws1*.65))*100)));
+ Object.assign(ws.pageSetup,{paperSize:pp.c,scale:sc,fitToPage:false,horizontalCentered:true,printArea:'A1:F'+last});
  return wb}
-async function dlSheet(mode,id,get,max){
- try{await loadX();const wb=buildSheet(ExcelJS,id,get,max),buf=await wb.xlsx.writeBuffer();
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='MarkSheet_'+id+'.xlsx';document.body.appendChild(a);a.click();a.remove()}
+async function dlSheet(mode,id,get,max,paper){paper=PAPERS[paper]?paper:'A4';
+ try{await loadX();const wb=buildSheet(ExcelJS,id,get,max,paper),buf=await wb.xlsx.writeBuffer();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='MarkSheet_'+id+'_'+paper+'.xlsx';document.body.appendChild(a);a.click();a.remove()}
  catch(e){alert(e.message||'Could not make the mark sheet.')}}
-async function staffSheet(mode,id){const max={26:2,25:4,24:6}[+String(id).slice(0,2)]||6,M={};
+async function staffSheet(mode,id,paper){const max={26:2,25:4,24:6}[+String(id).slice(0,2)]||6,M={};
  try{await Promise.all(COURSES.filter(c=>c.s<=max).map(async c=>{const r=await rpc('marks_course',{p_course:c.c});const m=r&&r[id];if(m&&(m.pi!=null||m.pe!=null))M[c.c]={i:m.pi==null?null:+m.pi,e:m.pe==null?null:+m.pe}}))}
  catch(e){alert(e.message||'Could not load the marks.');return}
- dlSheet(mode,id,c=>M[c],max)}
+ dlSheet(mode,id,c=>M[c],max,paper)}
 
+/* ---- delete wrongly entered certificate / skill rows ---- */
+const canRm=x=>mineOnly(x)&&(!staff()||certYears().includes(+String(x.id).slice(0,2)));
+const delFile=async k=>{try{const db=await idb();db.transaction('f','readwrite').objectStore('f').delete(k)}catch(e){}};
+function bindRm(el,key){el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.rm,x=D.certs[i];if(!x||!canRm(x))return;
+ if(!await ask('Delete "'+x.c+'"'+(staff()?' of '+who(x.id):'')+'? This cannot be undone.'))return;
+ if(x.f)delFile(x.f);D.certs.splice(i,1);save();refresh(key)})}
+const rmBtn=x=>canRm(x)?`<button class="btn alt sm" data-rm="${D.certs.indexOf(x)}">Delete</button>`:'-';
+/* ---- staff-only: one consolidated Excel / PDF for all students (no more one-file-at-a-time downloads) ---- */
+const loadP=()=>window.PDFLib?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the PDF maker. Check your internet and try again.'));document.head.appendChild(s)});
+const toPngBytes=blob=>new Promise((ok,no)=>{const url=URL.createObjectURL(blob),img=new Image();
+ img.onload=()=>{const cv=document.createElement('canvas');cv.width=img.naturalWidth||300;cv.height=img.naturalHeight||300;cv.getContext('2d').drawImage(img,0,0);
+  cv.toBlob(b=>{URL.revokeObjectURL(url);if(!b){no(new Error('Could not read the image.'));return}b.arrayBuffer().then(ok,no)},'image/png')};
+ img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('Could not read the image.'))};img.src=url});
+async function fileBytes(ref){if(!ref)return null;
+ try{const b=ref.startsWith('data:')?await (await fetch(ref)).blob():await getFile(ref);if(!b)return null;return{bytes:new Uint8Array(await b.arrayBuffer()),type:b.type}}catch(e){return null}}
+async function certXlsx(list,label){await loadX();
+ const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Report',{views:[{showGridLines:false}]});
+ ws.columns=[{header:'Roll No',width:14},{header:'Student',width:26},{header:'Type',width:18},{header:'Course',width:30},{header:'Skill',width:20},{header:'Uploaded on',width:14},{header:'Certificate',width:14}];
+ ws.getRow(1).font={bold:true};
+ list.forEach(x=>ws.addRow([rollFor(x.id),who(x.id),typeOf(x),x.c,x.k,nice(x.d),(x.f||x.img)?'Attached':'None']).alignment={vertical:'middle',wrapText:true});
+ const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=label+'_'+today()+'.xlsx';document.body.appendChild(a);a.click();a.remove()}
+async function certPdfAll(list,label){await loadP();
+ const{PDFDocument,StandardFonts,rgb}=PDFLib,out=await PDFDocument.create();
+ const bold=await out.embedFont(StandardFonts.HelveticaBold),reg=await out.embedFont(StandardFonts.Helvetica);
+ for(const x of list){
+  const header=rollFor(x.id)+'  ·  '+who(x.id)+'  ·  '+typeOf(x)+': '+x.c+(x.k?' ('+x.k+')':'')+(x.d?'  ·  '+nice(x.d):'');
+  const f=await fileBytes(x.f||x.img);
+  if(f&&f.type==='application/pdf'){
+   try{const src=await PDFDocument.load(f.bytes),pages=await out.copyPages(src,src.getPageIndices());
+    pages.forEach((p,i)=>{out.addPage(p);if(i===0)p.drawText(header,{x:20,y:p.getHeight()-16,size:8,font:bold,color:rgb(.1,.1,.4)})});
+    continue}catch(e){}}
+  const page=out.addPage([595,842]);page.drawText(header,{x:30,y:806,size:11,font:bold});
+  if(f){try{let img;
+    if(/^image\/jpe?g$/.test(f.type))img=await out.embedJpg(f.bytes);
+    else if(/^image\/png$/.test(f.type))img=await out.embedPng(f.bytes);
+    else if(/^image\//.test(f.type))img=await out.embedPng(await toPngBytes(new Blob([f.bytes],{type:f.type})));
+    if(img){const sc=Math.min(520/img.width,700/img.height,1);page.drawImage(img,{x:30,y:60,width:img.width*sc,height:img.height*sc})}
+    else page.drawText('(file type not supported for preview)',{x:30,y:770,size:10,font:reg})}
+   catch(e){page.drawText('(could not read the file)',{x:30,y:770,size:10,font:reg})}}
+  else page.drawText('(no file attached)',{x:30,y:770,size:10,font:reg})}
+ if(!out.getPageCount())out.addPage([595,842]).drawText('No records to show.',{x:30,y:800,size:12,font:bold});
+ const bytes=await out.save(),a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=label+'_'+today()+'.pdf';document.body.appendChild(a);a.click();a.remove()}
+async function dlCertAll(list,label,mode,btn,msg){btn.disabled=true;msg.textContent='Preparing the file…';
+ try{if(mode==='xls')await certXlsx(list,label);else await certPdfAll(list,label);msg.textContent=''}
+ catch(e){msg.textContent=e.message||'Could not make the file.'}
+ finally{btn.disabled=false}}
+const dlCard=(list,label)=>staff()&&list.length?`<div class="card"><h3>Download for staff</h3><p class="mut">One Excel or PDF with every student's record shown below - no need to open each one separately.</p><div class="links"><button class="btn sm" data-dlc="xls">Download Excel</button><button class="btn alt sm" data-dlc="pdf">Download PDF</button></div><p class="err" id="dlmsg"></p></div>`:'';
+const bindDl=(el,list,label)=>{if(!staff()||!list.length)return;el.querySelectorAll('[data-dlc]').forEach(b=>b.onclick=()=>dlCertAll(list,label,b.dataset.dlc,b,$('#dlmsg')))};
 /* ---- skill courses + certificate courses ---- */
 const SKILL='Skill course',CERT='Certificate course';
 const typeOf=x=>x.ty||CERT;
@@ -517,8 +632,10 @@ function uploadView(el,ty,key){
  const cy=ty===CERT&&staff()?certYears():null,yrOf=x=>+String(x.id||'').slice(0,2);
  const list=D.certs.filter(x=>mineOnly(x)&&typeOf(x)===ty&&(!cy||(cy.includes(yrOf(x))&&(!certYr||yrOf(x)===certYr)))).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
  const chips=cy&&cy.length>1?`<div class="chips">${[0,...cy].map(y=>`<button class="chip" data-cy="${y}" aria-pressed="${certYr===y}">${y?YR[y]:'All batches'}</button>`).join('')}</div>`:'';
- el.innerHTML=chips+(staff()?'':`<div class="card"><h3>Upload ${ty.toLowerCase()}</h3><label>Course name</label><input id="c"><label>Skill learned (e.g. Python, Tally, Web design)</label><input id="k"><label>Certificate (photo or PDF, under 5 MB)</label><input id="f" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"><br><br><button class="btn" id="sv">Upload</button><p class="err" id="ok"></p></div>`)+
- `<div class="card tw"><table><tr>${staff()?'<th>Student</th>':''}<th>Course</th><th>Skill</th><th>Uploaded on</th><th>Certificate</th></tr>${list.map(x=>`<tr>${staff()?`<td>${esc(rollFor(x.id))} · ${esc(who(x.id))}</td>`:''}<td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${nice(x.d)||'-'}</td><td>${fileBtn(x.f||x.img)}</td></tr>`).join('')||'<tr><td>Nothing uploaded yet.</td></tr>'}</table></div>`;
+ const label=ty===SKILL?'Skills':'Certificates';
+ el.innerHTML=chips+dlCard(list,label)+(staff()?'':`<div class="card"><h3>Upload ${ty.toLowerCase()}</h3><label>Course name</label><input id="c"><label>Skill learned (e.g. Python, Tally, Web design)</label><input id="k"><label>Certificate (photo or PDF, under 5 MB)</label><input id="f" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"><br><br><button class="btn" id="sv">Upload</button><p class="err" id="ok"></p></div>`)+
+ `<div class="card tw"><table><tr>${staff()?'<th>Student</th>':''}<th>Course</th><th>Skill</th><th>Uploaded on</th><th>Certificate</th><th>Action</th></tr>${list.map(x=>`<tr>${staff()?`<td>${esc(rollFor(x.id))} · ${esc(who(x.id))}</td>`:''}<td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${nice(x.d)||'-'}</td><td>${fileBtn(x.f||x.img)}</td><td>${rmBtn(x)}</td></tr>`).join('')||'<tr><td>Nothing uploaded yet.</td></tr>'}</table></div>`;
+ bindRm(el,key);bindDl(el,list,label);
  el.querySelectorAll('[data-cy]').forEach(b=>b.onclick=()=>{certYr=+b.dataset.cy;uploadView(el,ty,key)});
  if(!staff())$('#sv').onclick=async()=>{const c=$('#c').value.trim(),f=$('#f').files[0],m=$('#ok');
   if(!c){m.textContent='Enter the course name.';return}
@@ -530,8 +647,10 @@ VIEWS.cert=el=>uploadView(el,CERT,'cert');
 VIEWS.skill=el=>{if(!staff())return uploadView(el,SKILL,'skill');
  const by={},c={};D.certs.forEach(x=>{(by[x.id]=by[x.id]||[]).push(x);c[x.k]=(c[x.k]||0)+1});
  const mx=Math.max(1,...Object.values(c));
- el.innerHTML=`<div class="card"><h3>Skills overview</h3>${Object.entries(c).map(([k,v])=>`<p>${esc(k)} · ${v}</p><div class="bar"><span style="width:${v*100/mx}%"></span></div>`).join('')||'<p class="mut">When students upload skill or certificate courses, they appear here.</p>'}</div>`+
- Object.entries(by).map(([id,l])=>`<div class="card"><h3>${esc(who(id))}</h3><div class="tw"><table><tr><th>Type</th><th>Course</th><th>Skill</th><th>Uploaded on</th><th>Certificate</th></tr>${l.map(x=>`<tr><td>${esc(typeOf(x))}</td><td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${nice(x.d)||'-'}</td><td>${fileBtn(x.f||x.img)}</td></tr>`).join('')}</table></div></div>`).join('')};
+ const all=D.certs.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+ el.innerHTML=dlCard(all,'Skills and certificates')+`<div class="card"><h3>Skills overview</h3>${Object.entries(c).map(([k,v])=>`<p>${esc(k)} · ${v}</p><div class="bar"><span style="width:${v*100/mx}%"></span></div>`).join('')||'<p class="mut">When students upload skill or certificate courses, they appear here.</p>'}</div>`+
+ Object.entries(by).map(([id,l])=>`<div class="card"><h3>${esc(who(id))}</h3><div class="tw"><table><tr><th>Type</th><th>Course</th><th>Skill</th><th>Uploaded on</th><th>Certificate</th><th>Action</th></tr>${l.map(x=>`<tr><td>${esc(typeOf(x))}</td><td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${nice(x.d)||'-'}</td><td>${fileBtn(x.f||x.img)}</td><td>${rmBtn(x)}</td></tr>`).join('')}</table></div></div>`).join('');
+ bindRm(el,'skill');bindDl(el,all,'Skills and certificates')};
 
 /* ---- placements: staff enters, student uploads the order copy ---- */
 VIEWS.place=el=>{
