@@ -45,6 +45,8 @@ header small{color:var(--mut);display:block}
 .hr{border:2px solid var(--line);border-radius:12px;padding:12px 4px;text-align:center;cursor:pointer;background:var(--card);font-weight:600}
 .hr.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .tw{overflow-x:auto}
+.ttb td,.ttb th{text-align:center;vertical-align:middle;min-width:104px}.ttb .slab{display:inline-block;background:var(--acc);color:#1b1d3a;border-radius:6px;font-size:.62rem;font-weight:700;padding:1px 5px;margin-left:2px}.ttb .stn{font-size:.78rem;color:var(--mut);margin-top:3px}.ttb td.tthit{background:color-mix(in srgb,var(--acc) 35%,transparent);outline:2px solid var(--acc)}.ttb td.ttdim{opacity:.35}
+
 table{border-collapse:collapse;width:100%;font-size:.92rem}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .p{color:var(--ok);font-weight:600}.a{color:var(--bad);font-weight:600}
@@ -104,6 +106,7 @@ td input.mk{width:78px;padding:7px}
 .cal div.ev{cursor:pointer}
 .cal div[data-d]{cursor:pointer;position:relative;border:2px solid transparent}
 .cal div[data-d].sel{border-color:var(--ink)}
+.cal div.wd:not(.ev){background:color-mix(in srgb,var(--ok) 16%,transparent)}.cal div.hol:not(.ev):not(.off){background:color-mix(in srgb,var(--bad) 14%,transparent)}.cal div b.do{position:absolute;top:1px;right:3px;font-size:.5rem;color:var(--mut);font-weight:700}
 .cal div i{position:absolute;left:0;right:0;bottom:1px;font-style:normal;font-size:.5rem;letter-spacing:1px;line-height:1}
 .dayrow{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}
 .view{position:fixed;inset:0;z-index:20;background:rgba(10,8,25,.86);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 12px;gap:10px}
@@ -284,8 +287,18 @@ cal(el){let dt=new Date();dt.setDate(1);
   el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><button class="btn alt" id="pv">‹</button><h3>${dt.toLocaleString('en',{month:'long',year:'numeric'})}</h3><button class="btn alt" id="nx">›</button></div><br><div class="cal">${h}</div><p class="mut">Grey = Sunday. Yellow = college function or holiday.</p><ul>${list||'<li class="mut">No events this month.</li>'}</ul></div>`+add;
   $('#pv').onclick=()=>{dt.setMonth(m-1);draw()};$('#nx').onclick=()=>{dt.setMonth(m+1);draw()};
   if(add)$('#ea').onclick=()=>{if(!$('#ed').value||!$('#et').value.trim())return;D.events.push({d:$('#ed').value,t:$('#et').value.trim()});save();draw()}};draw()},
-tt(el){const days=['Mon','Tue','Wed','Thu','Fri','Sat'];
- el.innerHTML=`<div class="card tw"><h3>BCA time table</h3><table><tr><th></th>${[1,2,3,4,5].map(i=>`<th>Hour ${i}</th>`).join('')}</tr>${days.map(d=>`<tr><th>${d}</th>${'<td class="mut">-</td>'.repeat(5)}</tr>`).join('')}</table><p class="mut">Subjects will fill in once you share the time table.</p></div>`},
+tt(el){const ST={KJ:'Jayshree',RS:'Suresh',MP:'HOD',JS:'Seethalakshmi',GD:'Deepa'};
+ const TT=BCATT;
+ const RO=['I','II','III','IV','V','VI'];
+ const cell=c=>{if(c==='-')return{h:'<span class="mut">Free</span>',s:[]};
+  const p=c.split('/'),sub=p.filter(x=>!ST[x]&&x!=='SLAB'),stf=p.filter(x=>ST[x]);
+  return{s:stf,h:`<b>${sub.map(esc).join(' / ')}</b> <span class="slab">SLAB</span><div class="stn">${stf.map(x=>esc(ST[x])).join(', ')}</div>`}};
+ const draw=f=>{el.innerHTML=`<div class="card tw"><h3>BCA time table · Even Semester 2025-2026 (SLAB)</h3>
+ <div class="row" style="margin-bottom:10px"><select id="ttf"><option value="">All staff</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}"${f===k?' selected':''}>${esc(v)}${k==='MP'?' (HOD)':''}</option>`).join('')}</select></div>
+ <table class="ttb"><tr><th>Day Order</th>${[1,2,3,4,5].map(i=>`<th>Hour ${i}</th>`).join('')}</tr>
+ ${TT.map((r,i)=>`<tr><th>${RO[i]}</th>${r.map(c=>{const x=cell(c);const hit=f&&x.s.includes(f);return`<td class="${hit?'tthit':f&&x.s.length?'ttdim':''}">${x.h}</td>`}).join('')}</tr>`).join('')}</table>
+ <p class="mut" style="margin-top:10px">Staff: ${Object.entries(ST).map(([k,v])=>`${k} = ${esc(v)}${k==='MP'?' (HOD)':''}`).join(' · ')}</p></div>`;
+  $('#ttf').onchange=e=>draw(e.target.value)};draw('')},
 async mon(el){let y=26,sel=today();const live=mkLive();
  const draw=async()=>{
   el.innerHTML='<div class="card mut">Loading attendance…</div>';
@@ -389,24 +402,26 @@ VIEWS.res=async el=>{const live=mkLive();el.innerHTML='<div class="card mut">Loa
 function marksView(el){
  const max={26:2,25:4,24:6}[me.yr];if(smSem>max)smSem=1;
  const list=COURSES.filter(c=>c.s===smSem);
- el.innerHTML=`<div class="chips">${ROM.map((r,i)=>`<button class="chip" data-s="${i+1}" aria-pressed="${smSem===i+1}" ${i+1>max?'disabled':''}>Semester ${r}</button>`).join('')}</div>`+
+ el.innerHTML=SHEETCARD(max)+`<div class="chips">${ROM.map((r,i)=>`<button class="chip" data-s="${i+1}" aria-pressed="${smSem===i+1}" ${i+1>max?'disabled':''}>Semester ${r}</button>`).join('')}</div>`+
  list.map(c=>{const m=(PB[c.c]||{})[me.id];
   const sc=m?`<div class="score"><span>Internal: <b>${m.i??'-'}</b> / ${c.ia}</span><span>External: <b>${m.e??'-'}</b> / ${c.ea}</span>${m.i!=null&&m.e!=null?`<span class="t">Total: ${+(m.i+m.e).toFixed(2)} / ${c.ia+c.ea}</span>`:''}</div>`:'<p class="mut">Marks not published yet.</p>';
   const u=(c.u||[]).length?`<details><summary>${c.u.length} units</summary>${c.u.map((t,i)=>`<b>Unit ${ROM[i]}</b><ul>${t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('')}</details>`:(c.p||[]).length?`<details><summary>${c.p.length} practical exercises</summary><ol>${c.p.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`:'';
   return `<div class="card"><span class="code">${esc(c.c)}</span><h3 style="margin-top:6px">${esc(c.n)}</h3>${sc}${u}<button class="btn alt sm" data-q="${esc(c.c)}">Open in Question Bank</button></div>`}).join('');
- el.onclick=e=>{const s=e.target.closest('[data-s]'),q=e.target.closest('[data-q]');
+ el.onclick=e=>{const s=e.target.closest('[data-s]'),q=e.target.closest('[data-q]'),d=e.target.closest('[data-dl]');
+  if(d)dlSheet(d.dataset.dl,me.id,c=>(PB[c]||{})[me.id],max);
   if(s&&!s.disabled){smSem=+s.dataset.s;marksView(el)}
   if(q){qpJump=q.dataset.q;refresh('qp')}}}
 function marksEntryDraw(el){
  let list=COURSES.filter(c=>c.s===smSem);if(!list.some(c=>c.c===smCode))smCode=list[0].c;
  const c=list.find(x=>x.c===smCode),dr=SM[smCode]||{},pb=PB[smCode]||{};
  const v=x=>x==null?'':x;
- el.innerHTML=`<div class="chips">${ROM.map((r,i)=>`<button class="chip" data-s="${i+1}" aria-pressed="${smSem===i+1}">Semester ${r}</button>`).join('')}</div>
+ el.innerHTML=`<div class="chips">${ROM.map((r,i)=>`<button class="chip" data-s="${i+1}" aria-pressed="${smSem===i+1}" ${semOK(i+1)?'':'disabled'}>Semester ${r}</button>`).join('')}</div>
  <div class="card"><div class="row"><div><label>Subject with code</label><select id="sub">${list.map(x=>`<option value="${esc(x.c)}" ${x.c===smCode?'selected':''}>${esc(x.c)} - ${esc(x.n)}</option>`).join('')}</select></div><div><label>Batch</label><select id="yr">${[26,25,24].map(y=>`<option value="${y}" ${y===smYear?'selected':''}>${YR[y]} (${y} BCA)</option>`).join('')}</select></div></div>
  <p class="mut">Internal is out of ${c.ia}, external out of ${c.ea}. Leave a student blank if they don't take this subject. Students see marks only after you tap Publish.</p></div>
  <div class="card tw"><table><tr><th>Student</th><th>Internal</th><th>External</th><th>Status</th></tr>${ids(smYear).map(id=>{const d=dr[id]||{},p=pb[id];const has=d.i!=null||d.e!=null;
   const st=p&&p.i==d.i&&p.e==d.e?'<span class="st p">Published</span>':has?'<span class="st a">Draft</span>':p?'<span class="st a">Removal not published</span>':'';
   return `<tr data-id="${id}"><td>${esc(who(id))}</td><td><input class="mk" data-f="i" type="number" min="0" max="${c.ia}" step="any" value="${v(d.i)}"></td><td><input class="mk" data-f="e" type="number" min="0" max="${c.ea}" step="any" value="${v(d.e)}"></td><td>${st}</td></tr>`}).join('')}</table></div>
+ <div class="card"><h3>Student mark sheet</h3><p class="mut">See one student's published marks for all subjects in one sheet.</p><div class="row"><div><label>Student</label><select id="vs">${ids(smYear).map(id=>`<option value="${id}">${esc(who(id))}</option>`).join('')}</select></div></div><div class="links"><button class="btn sm" id="vp">View / PDF</button><button class="btn alt sm" id="vx">Excel</button></div></div>
  <div class="links"><button class="btn alt" id="dr">Save draft</button><button class="btn pink" id="pu">Publish to students</button></div><p id="msg" class="p"></p>`;
  const collect=()=>{const out={};for(const tr of el.querySelectorAll('tr[data-id]')){const r={};for(const inp of tr.querySelectorAll('input')){
    if(inp.validity.badInput){alert(who(tr.dataset.id)+': enter a number.');inp.focus();return null}
@@ -418,17 +433,40 @@ function marksEntryDraw(el){
    $('#msg').textContent=pub?'Published. Students can now see these marks.':'Draft saved. Students cannot see it yet.'}
   catch(e){b1.disabled=b2.disabled=false;alert(e.message||'Could not save the marks.')}};
  $('#dr').onclick=()=>go(false);$('#pu').onclick=()=>go(true);
+ $('#vp').onclick=()=>staffSheet('pdf',$('#vs').value);$('#vx').onclick=()=>staffSheet('xls',$('#vs').value);
  $('#sub').onchange=e=>{smCode=e.target.value;marksEntry(el)};
  $('#yr').onchange=e=>{smYear=+e.target.value;marksEntry(el)};
  el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{smSem=+b.dataset.s;marksEntry(el)})}
+
+
+/* ---- class-in-charge rules + consolidated mark sheet ---- */
+const SEMYR={1:26,2:26,3:25,4:25,5:24,6:24};
+const semOK=s=>me.role!=='staff'||!me.sid||isHod()||(INCHARGE[SEMYR[s]]||[]).includes(me.sid);
+const SHEETCARD=max=>`<div class="card"><h3>Consolidated mark sheet</h3><p class="mut">All published marks, Semester I to ${ROM[max-1]}, in one sheet.</p><div class="links"><button class="btn sm" data-dl="pdf">Download PDF</button><button class="btn alt sm" data-dl="xls">Download Excel</button></div></div>`;
+function dlSheet(mode,id,get,max){let g=0,gm=0,body='';
+ for(let s=1;s<=max;s++){let t=0,tm=0,rows='';
+  COURSES.filter(c=>c.s===s).forEach(c=>{const m=get(c.c);if(!m||(m.i==null&&m.e==null))return;
+   const both=m.i!=null&&m.e!=null,tot=both?m.i+m.e:null;if(both){t+=tot;tm+=c.ia+c.ea}
+   rows+=`<tr><td>${esc(c.c)}</td><td>${esc(c.n)}</td><td>${m.i??'-'} / ${c.ia}</td><td>${m.e??'-'} / ${c.ea}</td><td>${both?+tot.toFixed(2):'-'} / ${c.ia+c.ea}</td></tr>`});
+  if(rows){g+=t;gm+=tm;body+=`<h3>Semester ${ROM[s-1]}</h3><table><tr><th>Code</th><th>Subject</th><th>Internal</th><th>External</th><th>Total</th></tr>${rows}<tr><th colspan="4">Semester total</th><th>${+t.toFixed(2)} / ${tm}</th></tr></table>`}}
+ const doc=`<html><head><meta charset="utf-8"><title>Mark sheet ${esc(id)}</title><style>body{font-family:Arial,sans-serif;padding:24px}table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #444;padding:6px 8px;font-size:13px;text-align:left}h2,h3{margin:6px 0}</style></head><body><h2>D.R.B.C.C. Hindu College, Pattabiram</h2><p>Department of Computer Applications · BCA</p><h2>Consolidated Mark Sheet</h2><p><b>${esc(nameOf(id)||'')}</b> · Roll no: ${esc(rollFor(id))} · Login: ${esc(id)}</p>${body||'<p>No marks have been published yet.</p>'}<h3>Grand total: ${+g.toFixed(2)} / ${gm}</h3></body></html>`;
+ if(mode==='xls'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'application/vnd.ms-excel'}));a.download='MarkSheet_'+id+'.xls';document.body.appendChild(a);a.click();a.remove()}
+ else{const w=window.open('','_blank');if(!w){alert('Allow pop-ups for this site, then try again.');return}w.document.write(doc);w.document.close();w.focus();setTimeout(()=>w.print(),500)}}
+async function staffSheet(mode,id){const max={26:2,25:4,24:6}[+String(id).slice(0,2)]||6,M={};
+ try{await Promise.all(COURSES.filter(c=>c.s<=max).map(async c=>{const r=await rpc('marks_course',{p_course:c.c});const m=r&&r[id];if(m&&(m.pi!=null||m.pe!=null))M[c.c]={i:m.pi==null?null:+m.pi,e:m.pe==null?null:+m.pe}}))}
+ catch(e){alert(e.message||'Could not load the marks.');return}
+ dlSheet(mode,id,c=>M[c],max)}
 
 /* ---- skill courses + certificate courses ---- */
 const SKILL='Skill course',CERT='Certificate course';
 const typeOf=x=>x.ty||CERT;
 function uploadView(el,ty,key){
- const list=D.certs.filter(x=>mineOnly(x)&&typeOf(x)===ty);
- el.innerHTML=(staff()?'':`<div class="card"><h3>Upload ${ty.toLowerCase()}</h3><label>Course name</label><input id="c"><label>Skill learned (e.g. Python, Tally, Web design)</label><input id="k"><label>Certificate (photo or PDF, under 5 MB)</label><input id="f" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"><br><br><button class="btn" id="sv">Upload</button><p class="err" id="ok"></p></div>`)+
- `<div class="card tw"><table><tr>${staff()?'<th>Student</th>':''}<th>Course</th><th>Skill</th><th>Uploaded on</th><th>Certificate</th></tr>${list.map(x=>`<tr>${staff()?`<td>${esc(who(x.id))}</td>`:''}<td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${nice(x.d)||'-'}</td><td>${fileBtn(x.f||x.img)}</td></tr>`).join('')||'<tr><td>Nothing uploaded yet.</td></tr>'}</table></div>`;
+ const cy=ty===CERT&&staff()?certYears():null,yrOf=x=>+String(x.id||'').slice(0,2);
+ const list=D.certs.filter(x=>mineOnly(x)&&typeOf(x)===ty&&(!cy||(cy.includes(yrOf(x))&&(!certYr||yrOf(x)===certYr)))).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+ const chips=cy&&cy.length>1?`<div class="chips">${[0,...cy].map(y=>`<button class="chip" data-cy="${y}" aria-pressed="${certYr===y}">${y?YR[y]:'All batches'}</button>`).join('')}</div>`:'';
+ el.innerHTML=chips+(staff()?'':`<div class="card"><h3>Upload ${ty.toLowerCase()}</h3><label>Course name</label><input id="c"><label>Skill learned (e.g. Python, Tally, Web design)</label><input id="k"><label>Certificate (photo or PDF, under 5 MB)</label><input id="f" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"><br><br><button class="btn" id="sv">Upload</button><p class="err" id="ok"></p></div>`)+
+ `<div class="card tw"><table><tr>${staff()?'<th>Student</th>':''}<th>Course</th><th>Skill</th><th>Uploaded on</th><th>Certificate</th></tr>${list.map(x=>`<tr>${staff()?`<td>${esc(rollFor(x.id))} · ${esc(who(x.id))}</td>`:''}<td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${nice(x.d)||'-'}</td><td>${fileBtn(x.f||x.img)}</td></tr>`).join('')||'<tr><td>Nothing uploaded yet.</td></tr>'}</table></div>`;
+ el.querySelectorAll('[data-cy]').forEach(b=>b.onclick=()=>{certYr=+b.dataset.cy;uploadView(el,ty,key)});
  if(!staff())$('#sv').onclick=async()=>{const c=$('#c').value.trim(),f=$('#f').files[0],m=$('#ok');
   if(!c){m.textContent='Enter the course name.';return}
   if(!f){m.textContent='Attach the certificate photo or PDF.';return}
@@ -469,8 +507,32 @@ VIEWS.jobs=el=>{const l=liveJobs(),t=today();
   D.jobs.push({id:uid(),c,d,u,a});save();if(d<shift(t,-7)||d>shift(t,7))alert('Saved. It will show once the date is within 1 week of today.');refresh('jobs')};
  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this job call?'))return;D.jobs=D.jobs.filter(j=>j.id!==b.dataset.del);save();refresh('jobs')})};
 
+/* ---- college calendar 2025-26 (from the printed college calendar) ---- */
+const BCATT=[
+  ['-','NM/GD/RS','NT/OA/RS/JS','JAVA/KJ/MP','R/GD/JS'],
+  ['CPP/JS/MP','NM/GD/JS','JAVA/KJ/RS','NT/OA/RS/JS','-'],
+  ['-','CPP/JS/GD','AN/SLAB/RS','JAVA/KJ/RS','R/GD/JS'],
+  ['R/GD/RS','CPP/JS/GD','-','DM/SLAB/MP','JAVA/KJ/RS'],
+  ['JAVA/KJ/RS','NM/KJ/RS','IOT/SLAB/KJ','R/GD/JS','CPP/JS/MP'],
+  ['IOT/SLAB/KJ','R/GD/MP','NM/KJ/MP','-','CPP/JS/GD']];
+const WDM={'2025-06':[16,17,18,19,20,23,24,25,26,27,30],'2025-07':[1,2,3,4,7,8,9,10,11,14,15,16,17,18,21,22,23,24,25,28,29,30,31],'2025-08':[1,4,5,6,7,11,12,13,14,18,19,20,21,22,25,26,28,29],'2025-09':[1,2,3,4,8,9,10,11,12,15,16,17,18,19,22,23,24,25,26,29,30],'2025-10':[3,6,7,8,9,10,13,14,15,16,17,22,23,24,27,28,29],'2025-11':[24,25,26,27,28],'2025-12':[1,2,3,5,8,9,10,11,12,15,16,17,18,19,20,22,23,24,26,29,30,31],'2026-01':[2,3,5,6,7,8,9,10,12,19,20,21,22,23,24,27,28,29,30],'2026-02':[2,3,4,5,6,9,10,11,12,13,16,17,18,19,20,23,24,25,26,27],'2026-03':[2,3,4,5,6,9,10,11,12,13,16,17,18,19,23,24,25,26,27,28,30],'2026-04':[1,2,6]};
+const CCH={'2025-07-06':'Muharram','2025-08-02':'Aadi Perukku','2025-08-08':'Varalakshmi Viratham','2025-08-15':'Independence Day','2025-08-16':'Krishna Jayanthi','2025-08-27':'Vinayakar Chathurthi','2025-09-05':'Onam / Milad-un-Nabi','2025-10-01':'Ayudha Pooja','2025-10-02':'Vijaya Dasami / Gandhi Jayanthi','2025-10-20':'Deepavali','2025-10-21':'Deepavali Nonbu','2025-12-04':'Karthigai Deepam','2025-12-25':'Christmas','2026-01-01':'New Year','2026-01-13':'Bhogi','2026-01-14':'Pongal','2026-01-15':'Thiruvalluvar Day','2026-01-16':'Uzhavar Thirunal (Kaanum Pongal)','2026-01-26':'Republic Day','2026-03-20':'Ramzan','2026-03-31':'Mahavir Jayanthi','2026-04-03':'Good Friday'};
+const CCE={'2025-06-11':'Student Induction Programme (Day 1)','2025-06-12':'Student Induction Programme (Day 2)','2025-06-13':'Student Induction Programme (Day 3)','2025-06-16':'Re-opening of college 2025-2026 · Student Induction (Day 4)','2025-06-17':'Student Induction Programme (Day 5)','2025-06-18':'Bridge Course Day 1','2025-06-19':'Bridge Course Day 2','2025-06-20':'Bridge Course Day 3','2025-06-23':'Bridge Course Day 4','2025-06-24':'Bridge Course Day 5','2025-06-21':'International Yoga Day','2025-08-14':"Founder's Day",'2025-08-18':'1st Internal Exam','2025-09-23':'2nd Internal Exam','2025-10-29':'Last working day for odd semester','2025-11-24':'Re-opening of college for even semester','2025-12-17':'Seethamma Garu Day','2026-03-09':'Model Exam commences','2026-04-06':'Last working day for even semester'};
+const CC={};(()=>{let c=0,sem='';Object.keys(WDM).sort().forEach(mo=>WDM[mo].forEach(d=>{const k=mo+'-'+String(d).padStart(2,'0'),s=k<'2025-11-01'?'Odd':'Even';if(s!==sem){sem=s;c=0}c++;CC[k]={o:ROM[(c-1)%6],n:c,s}}))})();
+const inCC=k=>k>='2025-06-01'&&k<='2026-05-31';
+const ccCls=(k,sun)=>CC[k]?' wd':inCC(k)&&!sun?' hol':'';
+function ccInfo(k){const c=CC[k];
+ if(c)return `<div class="dayrow"><span>📚</span><span style="flex:1"><b>Working day ${c.n}</b> · Day Order ${c.o} (${c.s} semester)<br><small class="mut">BCA SLAB time table: ${BCATT[ROM.indexOf(c.o)].map((x,i)=>`H${i+1} ${x==='-'?'free':esc(x)}`).join(' · ')}</small></span></div>`;
+ if(CCH[k])return `<div class="dayrow"><span>🏖️</span><span style="flex:1">Holiday: ${esc(CCH[k])}</span></div>`;
+ if(inCC(k))return `<div class="dayrow"><span>🏖️</span><span style="flex:1" class="mut">No classes (${new Date(k+'T00:00').getDay()===0?'Sunday':'holiday / vacation'})</span></div>`;
+ return''}
+function ccMonth(y,m){const key=y+'-'+String(m+1).padStart(2,'0');
+ if(key<'2025-06'||key>'2026-05')return '<p><button class="btn alt sm" id="gocc">Go to college calendar 2025-26</button></p>';
+ return `<p class="mut">College calendar: <b>${(WDM[key]||[]).length}</b> working days this month. Green = working day (small letter = day order), red = holiday / no classes.</p>`}
+
 /* ---- calendar with clickable days ---- */
 function eventsByDate(){const ev={},add=(d,i,t,f)=>{if(d)(ev[d]=ev[d]||[]).push({i,t,f})},by=id=>staff()?who(id)+': ':'';
+ Object.entries(CCE).forEach(([d,t])=>add(d,'🏫',t));
  D.events.forEach(e=>add(e.d,'🎉',e.t));
  D.acts.filter(mineOnly).forEach(x=>add(x.d,'🎯',by(x.id)+'Programme: '+x.a));
  D.certs.filter(mineOnly).forEach(x=>add(x.d,typeOf(x)===SKILL?'🧠':'🏅',by(x.id)+(typeOf(x)===SKILL?'Skill completed: ':'Certificate uploaded: ')+x.c+' ('+x.k+')',x.f||x.img));
@@ -481,12 +543,12 @@ VIEWS.cal=el=>{let [y,m]=today().split('-').map(Number);m--;let sel=today();
  const draw=()=>{const ev=eventsByDate(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
   let h=['S','M','T','W','T','F','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(first);
   for(let i=1;i<=n;i++){const k=`${y}-${String(m+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`,e=ev[k],sun=new Date(y,m,i).getDay()===0;
-   h+=`<div data-d="${k}" role="button" tabindex="0" class="${e?'ev':sun?'off':''}${k===sel?' sel':''}">${i}${e?`<i>${[...new Set(e.map(x=>x.i))].slice(0,3).join('')}</i>`:''}</div>`}
-  const day=(ev[sel]||[]).map(x=>`<div class="dayrow"><span>${x.i}</span><span style="flex:1;overflow-wrap:anywhere">${esc(x.t)}</span>${x.f?fileBtn(x.f):''}</div>`).join('')||'<p class="mut">Nothing on this date.</p>';
-  el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><button class="btn alt" id="pv" aria-label="Previous month">‹</button><h3>${new Date(y,m,1).toLocaleString('en',{month:'long',year:'numeric'})}</h3><button class="btn alt" id="nx" aria-label="Next month">›</button></div><br><div class="cal">${h}</div><p class="mut">Tap a date to see programmes, skills, certificates and placements on that day.</p></div><div class="card"><h3>${nice(sel)}</h3>${day}</div>`+
+   h+=`<div data-d="${k}" role="button" tabindex="0" class="${e?'ev':sun?'off':''}${k===sel?' sel':''}${ccCls(k,sun)}">${i}${CC[k]?`<b class="do">${CC[k].o}</b>`:''}${e?`<i>${[...new Set(e.map(x=>x.i))].slice(0,3).join('')}</i>`:''}</div>`}
+  const day=(ev[sel]||[]).map(x=>`<div class="dayrow"><span>${x.i}</span><span style="flex:1;overflow-wrap:anywhere">${esc(x.t)}</span>${x.f?fileBtn(x.f):''}</div>`).join('')||(CC[sel]||CCH[sel]||inCC(sel)?'':'<p class="mut">Nothing on this date.</p>');
+  el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><button class="btn alt" id="pv" aria-label="Previous month">‹</button><h3>${new Date(y,m,1).toLocaleString('en',{month:'long',year:'numeric'})}</h3><button class="btn alt" id="nx" aria-label="Next month">›</button></div><br><div class="cal">${h}</div>${ccMonth(y,m)}<p class="mut">Tap a date to see the day order, programmes, skills, certificates and placements on that day.</p></div><div class="card"><h3>${nice(sel)}</h3>${ccInfo(sel)}${day}</div>`+
   (staff()?`<div class="card"><h3>Add college event</h3><div class="row"><input id="ed" type="date" value="${sel}"><input id="et" placeholder="College function / holiday"></div><br><button class="btn" id="ea">Add</button></div>`:'');
   const mv=k=>{const x=new Date(y,m+k,1);y=x.getFullYear();m=x.getMonth();draw()};
-  $('#pv').onclick=()=>mv(-1);$('#nx').onclick=()=>mv(1);
+  $('#pv').onclick=()=>mv(-1);$('#nx').onclick=()=>mv(1);if($('#gocc'))$('#gocc').onclick=()=>{y=2025;m=5;sel='2025-06-16';draw()};
   el.querySelectorAll('[data-d]').forEach(c=>{c.onclick=()=>{sel=c.dataset.d;draw()};c.onkeydown=e=>{if(e.key==='Enter')c.click()}});
   if(staff())$('#ea').onclick=()=>{if(!$('#ed').value||!$('#et').value.trim())return;D.events.push({d:$('#ed').value,t:$('#et').value.trim()});save();sel=$('#ed').value;[y,m]=sel.split('-').map(Number);m--;draw()}};
  draw()};
@@ -534,6 +596,9 @@ $('#u').placeholder='Student: 26 BCA 1  ·  Staff: your name';
 $('#err').insertAdjacentHTML('afterend','<details id="forgot" style="margin-top:12px"><summary>Forgot password?</summary><p style="font-size:.85rem">Staff: ask the HOD to reset your password. It will go back to 2026 and you can set a new one.</p></details>');
 
 const isHod=()=>me.sid===HOD;
+/* certificate courses: HOD sees every batch; 1st/2nd-year class in-charges see only their own batch */
+const certYears=()=>{if(me.role!=='staff'||!me.sid)return[26,25,24];if(isHod())return[26,25,24];return[26,25,24].filter(y=>(INCHARGE[y]||[]).includes(me.sid))};
+let certYr=0;
 const forMe=()=>D.leaves.filter(l=>me.sid&&l.to.includes(me.sid));
 const pending=()=>forMe().filter(l=>l.st==='Pending').length;
 function setTiles(){
@@ -542,6 +607,7 @@ function setTiles(){
  SIC.splice(1,0,['leave','📝','Leave Application']);
  if(me.role!=='staff')return;
  if(me.sid){FIC.unshift(['leave','📝',isHod()?'Leave & OD Approval':'Leave & OD']);FIC.push(['pw','🔑','Change Password'])}
+ if(me.sid&&!certYears().length)for(let i=FIC.length-1;i>=0;i--)if(FIC[i][0]==='cert')FIC.splice(i,1);
  if(isHod()||!me.sid)FIC.push(['reset','♻️','Reset Password']);
 }
 const home0=home;
@@ -594,6 +660,7 @@ if(me)home();
 
 /* ===== Supabase layer: login, sessions, passwords, marks loading ===== */
 async function marksEntry(el){
+ if(!semOK(smSem)){const f=[1,2,3,4,5,6].find(semOK);if(!f){el.innerHTML='<div class="card mut">Marks entry is for class in-charges and the HOD.</div>';return}smSem=f}
  const list=COURSES.filter(c=>c.s===smSem);if(!list.some(c=>c.c===smCode))smCode=list[0].c;
  const live=mkLive(),code=smCode;
  try{const r=await rpc('marks_course',{p_course:code});SM[code]={};PB[code]={};
