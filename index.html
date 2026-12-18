@@ -447,7 +447,7 @@ const shift=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()
 const liveJobs=()=>{const t=today();return D.jobs.filter(j=>j.d>=shift(t,-7)&&j.d<=shift(t,7)).sort((a,b)=>a.d.localeCompare(b.d))};
 
 function home(){
- const s=staff(),nm=s?'BCA Staff':(nameOf(me.id)||me.id),ph=!s&&PHOTO[me.roll];
+ const s=staff(),nm=s?'BCA Staff':(nameOf(me.id)||me.roll||me.id),ph=!s&&PHOTO[me.roll];
  $('#who').textContent=s?'Staff login':nm+' · '+YR[me.yr];
  $('#hi').className=s?'hero staff':'hero';
  $('#hi').innerHTML=`${ph?`<img class="av" src="${ph}" alt="">`:`<span class="av">${s?'👩‍🏫':esc((nameOf(me.id)||'★')[0])}</span>`}<span><h2>${s?'Welcome, BCA staff':'Hey, '+esc(nm)+'!'}</h2><p>${s?'Staff dashboard · Department of Computer Applications':esc(me.roll||me.id)+' · '+(YR[me.yr]||'')+' · BCA'}</p></span>`;
@@ -892,7 +892,7 @@ VIEWS.leave=async el=>{try{await syncLeaves()}catch(e){}
   if(!f||!t){m.textContent='Choose both dates.';return}
   if(t<f){m.textContent='The "To" date cannot be before the "From" date.';return}
   if(!why){m.textContent='Write the reason.';return}
-  const isOD=$('#lk').value==='OD',ods=odList();if(isOD&&!ods){m.textContent='Tick at least one OD reason.';return}const k=isOD?'OD: '+ods:'Leave';rpc('leave_submit',{p_stu:stu,p_yr:me.yr,p_kind:k,p_from:f,p_to:t,p_reason:why,p_to_ids:[...to]}).then(()=>syncLeaves()).then(()=>refresh('leave')).catch(e=>{m.textContent=e.message})};
+  const isOD=$('#lk').value==='OD',ods=odList();if(isOD&&!ods){m.textContent='Tick at least one OD reason.';return}const k=isOD?'OD: '+ods:'Leave';rpc('leave_submit',{p_stu:stu,p_yr:me.yr??null,p_kind:k,p_from:f,p_to:t,p_reason:why,p_to_ids:[...to]}).then(()=>syncLeaves()).then(()=>refresh('leave')).catch(e=>{m.textContent=e.message})};
  const decide=async(id,st)=>{const l=D.leaves.find(x=>x.id===id);if(!l||l.st!=='Pending'||!l.to.includes(me.sid))return;
   let note='';if(st==='Rejected'){note=await ask('Reject this application? You can write a reason (optional).',{input:true});if(note===null)return}
   else if(!await ask('Approve this application?'))return;
