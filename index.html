@@ -184,8 +184,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('
 let me=null;
 
 /* ===== Supabase connection: paste your two values here ===== */
-const SUPABASE_URL='PASTE_YOUR_PROJECT_URL_HERE';      // e.g. https://abcdxyz.supabase.co
-const SUPABASE_KEY='PASTE_YOUR_PUBLISHABLE_KEY_HERE';  // starts with sb_publishable_  (never the secret key)
+const SUPABASE_URL='https://htueezjhdsjcvbhymdmn.supabase.co';      // e.g. https://abcdxyz.supabase.co
+const SUPABASE_KEY='sb_publishable_F2IbBVHSgxtGH6kpaEW3Gg_3DfTbI1L';  // starts with sb_publishable_  (never the secret key)
 let SM={},PB={};   // marks cache: SM = drafts (staff), PB = published
 let PCT={days:0,counts:{}};
 const pct=id=>PCT.days?Math.min(100,Math.round((PCT.counts[id]||0)*100/(PCT.days*5))):0;
