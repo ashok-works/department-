@@ -148,6 +148,56 @@ figure.campus{margin:0 0 16px}
  50%{transform:perspective(600px) rotateX(-4deg) rotateY(8deg) translateY(-3px)}
 }
 @media (prefers-reduced-motion:reduce){.credits .n3d{animation:none;transform:none}}
+
+/* ===== Professional blue & white theme (overrides the earlier styles) ===== */
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"]{
+ --bg:#f2f6fc;--ink:#0b2545;--mut:#5b6f8c;--card:#ffffff;--pri:#1f5fd6;--acc:#bfdbfe;--ok:#0f8a5f;--bad:#c62f3b;--line:#d5e1f2;
+ --navy:#0b2545;--soft:#e8f0fd;color-scheme:light}
+body{font-family:Figtree,'Space Grotesk',system-ui,sans-serif;background:var(--bg);background-image:none}
+h1,h2,h3,header b{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif!important;font-weight:800;letter-spacing:-.01em;text-transform:none}
+h3{font-size:1.08rem}
+header,.panel .top{background:var(--navy);color:#fff;border-bottom:0;box-shadow:0 2px 10px rgba(11,37,69,.18)}
+header b,header small,.panel .top h3{color:#fff}header small{opacity:.8}
+header .btn.alt,.panel .top .btn.alt{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6);box-shadow:none}
+.card{border:1px solid var(--line);box-shadow:0 2px 8px rgba(11,37,69,.06);border-radius:14px;background:var(--card)}
+.btn{background:var(--pri);color:#fff;border:1px solid var(--pri);box-shadow:0 2px 6px rgba(31,95,214,.25);border-radius:10px;transition:background .15s,transform .1s}
+.btn:hover{background:#1a4fb4}.btn:active{transform:translateY(1px);box-shadow:none}
+.btn.alt{background:#fff;color:var(--pri);border:1.5px solid var(--pri);box-shadow:none}.btn.alt:hover{background:var(--soft)}
+.btn.pink{background:var(--pri);color:#fff}
+.btn:focus-visible,.ic:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+input,select,textarea{border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{border-color:var(--pri)}
+#login{background:linear-gradient(160deg,#0b2545 0%,#1f5fd6 100%);padding:24px 16px}
+#login::before,#login::after{display:none}
+.lbox{border:0;border-radius:18px;box-shadow:0 20px 50px rgba(5,20,50,.35);padding:30px 26px;background:#fff;animation:none}
+.lbox h1{color:var(--navy);font-size:clamp(1.5rem,6vw,1.9rem)}
+.lbox .cap{background:var(--soft);color:var(--pri);border:0;border-radius:999px;transform:none;font-weight:600}
+.lbox p{color:var(--mut)}
+.hero{background:linear-gradient(135deg,#1f5fd6,#0b2545);border:0;border-radius:16px;box-shadow:0 8px 20px rgba(31,95,214,.25);color:#fff}
+.hero.staff{background:linear-gradient(135deg,#0b2545,#16427f);box-shadow:0 8px 20px rgba(11,37,69,.25)}
+.hero .av{background:#fff;color:var(--pri);border:3px solid rgba(255,255,255,.85);font-family:'Bricolage Grotesque',sans-serif;font-weight:800}
+.ic{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 8px rgba(11,37,69,.06);color:var(--ink);transition:transform .15s,box-shadow .15s,border-color .15s}
+.ic:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(31,95,214,.18);border-color:var(--pri)}
+:root:not([data-theme="none"]) .ic:nth-child(n) i{background:var(--soft)!important;border:0;color:var(--pri)}
+.badge{background:var(--bad);border:2px solid #fff}
+.notif{background:var(--soft);color:var(--navy);border:1px solid #b7cdf2;box-shadow:none;border-radius:14px}
+.chip{border:1.5px solid var(--line);box-shadow:none;border-radius:999px;background:#fff}
+.chip[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri);box-shadow:none}
+.code{background:var(--soft);color:var(--pri);border:0}
+.score .t{background:var(--soft);color:var(--pri);border-color:#b7cdf2}
+.hr.on{background:var(--pri);border-color:var(--pri)}
+.person img,.person .noimg,.brand img,.hl img,.bld{border:1px solid var(--line)}
+.person .noimg{background:var(--soft);color:var(--pri);font-family:'Bricolage Grotesque',sans-serif}
+.cal div[data-d].sel{border-color:var(--pri)}
+.cal .ev{background:#bfdbfe;color:var(--navy)}
+th{color:var(--navy);background:var(--soft);font-weight:700}
+.bar{background:#dbe7f8}.bar span{background:linear-gradient(90deg,#1f5fd6,#4f8df0)}
+.th{border-color:var(--pri)}
+.credits .lbl{color:var(--mut)}
+.credits .names{box-shadow:none;background:var(--soft);border:0}
+.credits .n3d{animation:none;transform:none;text-shadow:none;-webkit-text-stroke:0;color:var(--pri);font-weight:800}
+.credits b{color:var(--pri)}
+.ask{background:rgba(11,37,69,.55)}.view{background:rgba(5,20,50,.88)}
 </style>
 </head>
 <body>
@@ -156,7 +206,7 @@ figure.campus{margin:0 0 16px}
   <span class="cap">🎓 Department of Computer Applications</span>
   <h1>BCA Department Portal</h1>
   <p>D.R.B.C.C. Hindu College, Pattabiram</p>
-  <label for="u">Username</label><input id="u" autocomplete="username" placeholder="e.g. 26 BCA 1">
+  <label for="u">Username</label><input id="u" autocomplete="username" placeholder="Roll no. e.g. 26CA101">
   <label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
   <label class="eye"><input type="checkbox" id="show"> Show password</label>
   <div class="err" id="err"></div>
@@ -249,7 +299,7 @@ $('#back').onclick=()=>{stopCam();$('#panel').hidden=true};
 const subj=['Programming','Data Structures','DBMS','Web Technology','Networks','Other'];
 const VIEWS={
 async att(el){if(!me.attOk){el.innerHTML=`<div class="card"><h3>Attendance sign-in</h3><p class="mut">Your attendance uses your college roll number, which is different from your portal login. Enter it to continue.</p><label>Roll number</label><input id="rn" placeholder="e.g. 24CA104" autocomplete="off" autocapitalize="characters"><br><br><button class="btn" id="vr">Continue</button><p class="err" id="re"></p></div>`;
- const go=()=>{if(norm($('#rn').value)===me.roll){me.attOk=true;try{sessionStorage.setItem(SK,JSON.stringify(me))}catch(e){}VIEWS.att(el)}else $('#re').textContent='This roll number does not match your login. Check it and try again.'};
+ const go=()=>{if(norm($('#rn').value)===me.roll||(me.roll==='23CA101'&&norm($('#rn').value)==='24CA101')){me.attOk=true;try{sessionStorage.setItem(SK,JSON.stringify(me))}catch(e){}VIEWS.att(el)}else $('#re').textContent='This roll number does not match your login. Check it and try again.'};
  $('#vr').onclick=go;$('#rn').onkeydown=e=>{if(e.key==='Enter')go()};return}
  const live=mkLive();el.innerHTML='<div class="card mut">Loading your attendance…</div>';
  let R;try{R=await rpc('att_my')}catch(e){if(live())errBox(el,e);return}
@@ -400,7 +450,7 @@ function home(){
  const s=staff(),nm=s?'BCA Staff':(nameOf(me.id)||me.id),ph=!s&&PHOTO[me.roll];
  $('#who').textContent=s?'Staff login':nm+' · '+YR[me.yr];
  $('#hi').className=s?'hero staff':'hero';
- $('#hi').innerHTML=`${ph?`<img class="av" src="${ph}" alt="">`:`<span class="av">${s?'👩‍🏫':esc((nameOf(me.id)||'★')[0])}</span>`}<span><h2>${s?'Welcome, BCA staff':'Hey, '+esc(nm)+'!'}</h2><p>${s?'Staff dashboard · Department of Computer Applications':esc(me.id)+' · '+YR[me.yr]+' · BCA'}</p></span>`;
+ $('#hi').innerHTML=`${ph?`<img class="av" src="${ph}" alt="">`:`<span class="av">${s?'👩‍🏫':esc((nameOf(me.id)||'★')[0])}</span>`}<span><h2>${s?'Welcome, BCA staff':'Hey, '+esc(nm)+'!'}</h2><p>${s?'Staff dashboard · Department of Computer Applications':esc(me.roll||me.id)+' · '+(YR[me.yr]||'')+' · BCA'}</p></span>`;
  $('#hi').nextElementSibling.hidden=true;
  let x=$('#extra');if(!x){x=document.createElement('div');x.id='extra';$('#grid').before(x)}
  const n=liveJobs().length;
@@ -786,7 +836,7 @@ $('#go').onclick=async()=>{const id=userOf($('#u').value);
  const r={id:'BCA',role:'staff',sid:id};
  try{sessionStorage.setItem(SK,JSON.stringify(r))}catch(e){}
  start(r);if(!D.pw[id])refresh('pw')};
-$('#u').placeholder='Student: 26 BCA 1  ·  Staff: your name';
+$('#u').placeholder='Student: 26CA101  ·  Staff: your name';
 $('#err').insertAdjacentHTML('afterend','<details id="forgot" style="margin-top:12px"><summary>Forgot password?</summary><p style="font-size:.85rem">Staff: ask the HOD to reset your password. It will go back to 2026 and you can set a new one.</p></details>');
 
 const isHod=()=>me.sid===HOD;
@@ -864,13 +914,16 @@ async function marksEntry(el){
  catch(e){if(live())errBox(el,e);return}
  if(live())marksEntryDraw(el)}
 
+/* students log in with roll numbers 26CA101-26CA155 (1st yr), 25CA101-155 (2nd yr), 24CA101-155 (3rd yr); the server keeps its own ids */
+const SRV=v=>{const u=norm(v),m=u.match(/^(2[3-6])CA1(\d\d)$/);if(m){const y=+m[1],n=+m[2];if(y===23&&n===1)return'24BCA1';if(y>=24&&n>=1&&n<=55)return y+'BCA'+n}return u};
 $('#go').onclick=async()=>{
- const raw=$('#u').value,sid=userOf(raw),uname=sid||norm(raw),pass=sid?$('#p').value:norm($('#p').value),err=$('#err'),btn=$('#go');
+ const raw=$('#u').value,sid=userOf(raw),uname=sid||SRV(raw),pass=sid?$('#p').value:SRV($('#p').value),err=$('#err'),btn=$('#go');
  if(!uname||!pass){err.textContent='Enter your username and password.';return}
  btn.disabled=true;err.textContent='Checking…';
- try{const r=await rpc('portal_login',{p_user:uname,p_pass:pass});
+ try{let r=await rpc('portal_login',{p_user:uname,p_pass:pass});
+  if((!r||!r.ok)&&!sid&&(uname!==norm(raw)||pass!==norm($('#p').value)))r=await rpc('portal_login',{p_user:norm(raw),p_pass:norm($('#p').value)});
   if(!r||!r.ok){err.textContent=(r&&r.error)||'Wrong username or password. Check it and try again.';return}
-  const s=r.role==='staff'?{id:'BCA',role:'staff',token:r.token}:{id:r.username,role:'student',yr:r.yr,roll:r.roll,name:r.name||'',token:r.token};
+  const s=r.role==='staff'?{id:'BCA',role:'staff',token:r.token}:(()=>{const un=String(r.username||uname),yy=+r.yr||+un.slice(0,2);return{id:un,role:'student',yr:yy,roll:r.roll||(rollFor(un)||rollOf(yy,+(un.match(/(\d+)$/)||[0,1])[1])),name:r.name||'',token:r.token}})();
   if(r.sid)s.sid=r.sid;if(r.must_change)s.must=true;
   try{sessionStorage.setItem(SK,JSON.stringify(s))}catch(e){}
   err.textContent='';start(s);if(s.must)refresh('pw')}
