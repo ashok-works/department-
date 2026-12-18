@@ -184,8 +184,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('
 let me=null;
 
 /* ===== Supabase connection: paste your two values here ===== */
-const SUPABASE_URL='PASTE_YOUR_PROJECT_URL_HERE';      // e.g. https://abcdxyz.supabase.co
-const SUPABASE_KEY='PASTE_YOUR_PUBLISHABLE_KEY_HERE';  // starts with sb_publishable_  (never the secret key)
+const SUPABASE_URL='https://htueezjhdsjcvbhymdmn.supabase.co';      // e.g. https://abcdxyz.supabase.co
+const SUPABASE_KEY='sb_publishable_F2IbBVHSgxtGH6kpaEW3Gg_3DfTbI1L';  // starts with sb_publishable_  (never the secret key)
 let SM={},PB={};   // marks cache: SM = drafts (staff), PB = published
 let PCT={days:0,counts:{}};
 const pct=id=>PCT.days?Math.min(100,Math.round((PCT.counts[id]||0)*100/(PCT.days*5))):0;
@@ -262,7 +262,7 @@ async att(el){if(!me.attOk){el.innerHTML=`<div class="card"><h3>Attendance sign-
   h+=`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;margin-bottom:8px"><span>Hour ${p.n} · ${fmt(p.s)} – ${fmt(p.e)}</span>${b}</div>`});
  const can=c&&!rec[c.n-1];
  el.innerHTML=`<div class="card"><h3>${esc(me.name||me.id)}</h3><p>Roll no: <b>${esc(me.roll)}</b></p><p class="mut">${d} · college hours 11:00 AM – 4:30 PM</p><button class="btn" id="mk" ${can?'':'disabled'}>📸 Take live photo &amp; mark attendance</button><p class="err" id="ms">${can?'':(c?'This hour is already marked.':'No class hour is open right now.')}</p><div id="cam" hidden><video id="vid" autoplay playsinline muted style="width:100%;border-radius:14px;transform:scaleX(-1);background:#000"></video><br><br><button class="btn" id="cap" disabled>Capture &amp; mark</button></div></div>${h}<div class="card"><div class="bar"><span style="width:${mine}%"></span></div><p><b>${mine}%</b> overall attendance</p></div>`;
- $('#mk').onclick=async()=>{const ms=$('#ms');
+ $('#mk').onclick=async()=>{const ms=$('#ms');window.__geo=await geoGate(ms);if(!window.__geo)return;
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ms.textContent='The camera needs an https:// link in a browser that allows the camera.';return}
   ms.textContent='Starting camera…';
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});$('#vid').srcObject=stream;$('#cam').hidden=false;$('#cap').disabled=false;$('#mk').disabled=true;ms.textContent='Look at the camera and tap Capture.'}
@@ -273,7 +273,7 @@ async att(el){if(!me.attOk){el.innerHTML=`<div class="card"><h3>Attendance sign-
   x.translate(w,0);x.scale(-1,1);x.drawImage(v,0,0,w,hh);x.setTransform(1,0,0,1,0,0);x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,hh-16,w,16);x.fillStyle='#fff';x.font='11px sans-serif';x.fillText(n.date.split('-').reverse().join('-')+' '+fmt(n.min),4,hh-4);
   const photo=cv.toDataURL('image/jpeg',.6);
   cb.disabled=true;ms.textContent='Saving your attendance…';
-  try{await rpc('att_mark',{p_photo:photo});stopCam();open('att','Attendance')}
+  try{await rpc('att_mark',{p_photo:photo,p_lat:window.__geo.lat,p_lng:window.__geo.lng,p_acc:window.__geo.acc});stopCam();watchZone(c.n);open('att','Attendance')}
   catch(e){stopCam();$('#cam').hidden=true;ms.textContent=e.message||'Could not save. Try again.';if(/already marked|No class hour/i.test(ms.textContent)===false)$('#mk').disabled=false}}},
 marks(el){el.innerHTML=`<div class="card"><h3>Enter marks</h3><label>Subject</label><select id="s">${subj.map(s=>`<option>${s}</option>`).join('')}</select><label>Test type</label><select id="t"><option>Unit test</option><option>Internal test</option><option>Model exam</option></select><div class="row"><div><label>Marks scored</label><input id="m" type="number" min="0"></div><div><label>Out of</label><input id="o" type="number" value="100" min="1"></div></div><br><button class="btn" id="sv">Add marks</button> <span id="ok" class="p"></span></div>`;
  $('#sv').onclick=()=>{const m=+$('#m').value,o=+$('#o').value;if(isNaN(m)||m<0||m>o){alert('Marks must be between 0 and the total.');return}
@@ -410,6 +410,28 @@ function home(){
  if($('#myns'))$('#myns').onclick=()=>{const v=$('#myn').value.trim();if(!v)return;D.names[me.id]=v;save();me.name=v;try{sessionStorage.setItem(SK,JSON.stringify(me))}catch(e){}home()};
  $('#grid').innerHTML=(s?FIC:SIC).map(([k,i,t])=>`<button class="ic" data-k="${k}"><i>${i}</i><span>${t}</span>${k==='jobs'&&n?`<b class="badge">${n}</b>`:''}</button>`).join('');
  $('#grid').onclick=e=>{const b=e.target.closest('.ic');if(b)refresh(b.dataset.k)}}
+/* ===== Leave sync (Supabase), OD list, campus geofence ===== */
+async function syncLeaves(){const rows=await rpc('leave_list');
+  D.leaves=(rows||[]).map(r=>({id:r.id,stu:r.stu,by:r.by_id,yr:r.yr,k:r.kind,f:r.from_date,t:r.to_date,why:r.reason,to:r.to_ids||[],st:r.status,ab:r.action_by,ad:r.action_date,note:r.note||''}));save()}
+const odList=()=>[...document.querySelectorAll('input[name=od]:checked')].map(x=>x.value).join(', ');
+const GEO_SPOTS=[{n:'Seethamma computer lab',la:13.1222222,lo:80.0734167},{n:'Department',la:13.1222222,lo:80.0739444},{n:'BCA classroom',la:13.1221667,lo:80.0739722}];
+const GEO_R=40, GEO_ACC=60;
+const geoDist=(a,b)=>{const R=6371000,t=x=>x*Math.PI/180,dl=t(b.la-a.la),dn=t(b.lo-a.lo),h=Math.sin(dl/2)**2+Math.cos(t(a.la))*Math.cos(t(b.la))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const inCampus=p=>GEO_SPOTS.some(s=>geoDist(p,s)<=GEO_R);
+function getPos(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('This device cannot share its location.'));
+  navigator.geolocation.getCurrentPosition(p=>res({la:p.coords.latitude,lo:p.coords.longitude,acc:p.coords.accuracy}),()=>rej(new Error('Allow location for this site to mark attendance.')),{enableHighAccuracy:true,timeout:15000,maximumAge:0})})}
+async function geoGate(ms){try{ms.textContent='Checking your location…';const p=await getPos();
+  if(p.acc>GEO_ACC){ms.textContent='GPS signal is weak (±'+Math.round(p.acc)+' m). Move near a window and try again.';return null}
+  if(!inCampus(p)){ms.textContent='You are outside the college campus. Attendance can be marked only inside the campus.';return null}
+  return {lat:p.la,lng:p.lo,acc:Math.round(p.acc)}}catch(e){ms.textContent=e.message;return null}}
+/* after marking: if the phone leaves the campus for 10 minutes, the server marks the hour absent */
+function stopZone(){if(window.__zw!=null){navigator.geolocation.clearWatch(window.__zw);window.__zw=null}}
+function watchZone(hour){if(!navigator.geolocation)return;stopZone();let tm=null;
+  window.__zw=navigator.geolocation.watchPosition(p=>{const here={la:p.coords.latitude,lo:p.coords.longitude};
+    if(inCampus(here)){if(tm){clearTimeout(tm);tm=null}}
+    else if(!tm){tm=setTimeout(async()=>{try{await rpc('att_out_of_zone',{p_hour:hour})}catch(e){}
+      alert('You were outside the campus for 10 minutes. This hour is marked absent.');stopZone()},10*60*1000)}},
+    ()=>{},{enableHighAccuracy:true,maximumAge:30000})}
 function start(r){me=r;if(r.role==='student'&&!r.name)r.name=nameOf(r.id);$('#login').hidden=true;$('#app').hidden=false;home();scrollTo(0,0)}
 $('#back').onclick=()=>{stopCam();$('#panel').hidden=true;home()};
 
@@ -805,7 +827,7 @@ VIEWS.reset=el=>{const list=Object.keys(USERS).filter(id=>isHod()?id!==HOD:(!me.
  list.map(id=>`<div class="card"><h3>${esc(USERS[id].n)}</h3><p class="mut">${D.pw[id]?'Using their own password':'Using the common password 2026'}</p><button class="btn alt sm" data-r="${id}" ${D.pw[id]?'':'disabled'}>Reset to 2026</button></div>`).join('');
  el.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{if(!await ask('Reset the password for '+USERS[b.dataset.r].n+' to 2026?'))return;delete D.pw[b.dataset.r];save();refresh('reset')})};
 
-VIEWS.leave=el=>{
+VIEWS.leave=async el=>{try{await syncLeaves()}catch(e){}
  const stu=me.role==='student',key=stu?me.id:me.sid;
  if(!stu&&!me.sid){el.innerHTML='';return}
  const to=stu?INCHARGE[me.yr]:(isHod()?null:[HOD]);
@@ -815,17 +837,17 @@ VIEWS.leave=el=>{
  const mine=D.leaves.filter(l=>l.by===key&&!!l.stu===stu).reverse();
  const inbox=stu?[]:forMe().sort((a,b)=>(b.st==='Pending')-(a.st==='Pending'));
  el.innerHTML=(stu?'':`<h3 style="margin-bottom:12px">${isHod()?'Staff leave and OD requests':'Requests for your approval'}</h3>`+(inbox.map(l=>card(l,true)).join('')||'<div class="card mut">No requests.</div>'))+
- (to?`<div class="card"><h3>${stu?'Apply for leave':'Apply for leave or OD'}</h3><p class="mut">This goes to ${to.map(x=>esc(USERS[x].n)).join(' and ')}${stu?' (class in-charge)':' (HOD)'}.</p>${stu?'':'<label>Type</label><select id="lk"><option>Leave</option><option>OD</option></select>'}<div class="row"><div><label>From</label><input id="lf" type="date" value="${today()}"></div><div><label>To</label><input id="lt" type="date" value="${today()}"></div></div><label>Reason</label><textarea id="lw" maxlength="800"></textarea><br><br><button class="btn pink" id="ls">Send application</button><p class="err" id="lm"></p></div><h3 style="margin:20px 0 12px">My applications</h3>${mine.map(l=>card(l,false)).join('')||'<div class="card mut">No applications yet.</div>'}`:'');
- if(to)$('#ls').onclick=()=>{const f=$('#lf').value,t=$('#lt').value,why=$('#lw').value.trim(),m=$('#lm');
+ (to?`<div class="card"><h3>Apply for leave or OD</h3><p class="mut">This goes to ${to.map(x=>esc(USERS[x].n)).join(' and ')}${stu?' (class in-charge)':' (HOD)'}.</p>${'<label>Type</label><select id=\"lk\"><option>Leave</option><option>OD</option></select><div id=\"odbox\" hidden><label>OD reason (tick all that apply)</label><div class=\"chips\"><label><input type=\"checkbox\" name=\"od\" value=\"Cultural events\"> Cultural events</label><label><input type=\"checkbox\" name=\"od\" value=\"Internship\"> Internship</label><label><input type=\"checkbox\" name=\"od\" value=\"Industrial visit\"> Industrial visit</label><label><input type=\"checkbox\" name=\"od\" value=\"Tour\"> Tour</label><label><input type=\"checkbox\" name=\"od\" value=\"Special occasion\"> Special occasion</label></div></div>'}<div class="row"><div><label>From</label><input id="lf" type="date" value="${today()}"></div><div><label>To</label><input id="lt" type="date" value="${today()}"></div></div><label>Reason</label><textarea id="lw" maxlength="800"></textarea><br><br><button class="btn pink" id="ls">Send application</button><p class="err" id="lm"></p></div><h3 style="margin:20px 0 12px">My applications</h3>${mine.map(l=>card(l,false)).join('')||'<div class="card mut">No applications yet.</div>'}`:'');
+ if($('#lk'))$('#lk').onchange=()=>{$('#odbox').hidden=$('#lk').value!=='OD'};if(to)$('#ls').onclick=()=>{const f=$('#lf').value,t=$('#lt').value,why=$('#lw').value.trim(),m=$('#lm');
   if(!f||!t){m.textContent='Choose both dates.';return}
   if(t<f){m.textContent='The "To" date cannot be before the "From" date.';return}
   if(!why){m.textContent='Write the reason.';return}
-  D.leaves.push({id:uid(),stu,by:key,yr:me.yr,k:stu?'Leave':$('#lk').value,f,t,why,to:[...to],st:'Pending'});save();refresh('leave')};
+  const isOD=$('#lk').value==='OD',ods=odList();if(isOD&&!ods){m.textContent='Tick at least one OD reason.';return}const k=isOD?'OD: '+ods:'Leave';rpc('leave_submit',{p_stu:stu,p_yr:me.yr,p_kind:k,p_from:f,p_to:t,p_reason:why,p_to_ids:[...to]}).then(()=>syncLeaves()).then(()=>refresh('leave')).catch(e=>{m.textContent=e.message})};
  const decide=async(id,st)=>{const l=D.leaves.find(x=>x.id===id);if(!l||l.st!=='Pending'||!l.to.includes(me.sid))return;
   let note='';if(st==='Rejected'){note=await ask('Reject this application? You can write a reason (optional).',{input:true});if(note===null)return}
   else if(!await ask('Approve this application?'))return;
   if(l.st!=='Pending')return;
-  Object.assign(l,{st,ab:me.sid,ad:today(),note:note.trim()});save();refresh('leave')};
+  rpc('leave_decide',{p_id:id,p_status:st,p_note:note.trim()}).then(()=>syncLeaves()).then(()=>refresh('leave')).catch(e=>alert(e.message))};
  el.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>decide(b.dataset.ok,'Approved'));
  el.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>decide(b.dataset.no,'Rejected'))};
 if(me)home();
