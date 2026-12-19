@@ -298,7 +298,7 @@ $('#back').onclick=()=>{stopCam();$('#panel').hidden=true};
 
 const subj=['Programming','Data Structures','DBMS','Web Technology','Networks','Other'];
 const VIEWS={
-async att(el){if(!me.attOk){el.innerHTML=`<div class="card"><h3>Attendance sign-in</h3><p class="mut">Your attendance uses your college roll number, which is different from your portal login. Enter it to continue.</p><label>Roll number</label><input id="rn" placeholder="e.g. 24CA104" autocomplete="off" autocapitalize="characters"><br><br><button class="btn" id="vr">Continue</button><p class="err" id="re"></p></div>`;
+async att(el){if(me.role==='student'&&me.roll)me.attOk=true;if(!me.attOk){el.innerHTML=`<div class="card"><h3>Attendance sign-in</h3><p class="mut">Your attendance uses your college roll number, which is different from your portal login. Enter it to continue.</p><label>Roll number</label><input id="rn" placeholder="e.g. 24CA104" autocomplete="off" autocapitalize="characters"><br><br><button class="btn" id="vr">Continue</button><p class="err" id="re"></p></div>`;
  const go=()=>{if(norm($('#rn').value)===me.roll||(me.roll==='23CA101'&&norm($('#rn').value)==='24CA101')){me.attOk=true;try{sessionStorage.setItem(SK,JSON.stringify(me))}catch(e){}VIEWS.att(el)}else $('#re').textContent='This roll number does not match your login. Check it and try again.'};
  $('#vr').onclick=go;$('#rn').onkeydown=e=>{if(e.key==='Enter')go()};return}
  const live=mkLive();el.innerHTML='<div class="card mut">Loading your attendance…</div>';
