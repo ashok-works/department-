@@ -311,8 +311,8 @@ async att(el){if(me.role==='student'&&me.roll)me.attOk=true;if(!me.attOk){el.inn
   const b=r?`<span class="p">Marked ${esc(r.t)}</span>`:c&&c.n===p.n?'<b style="color:var(--pri)">Open now</b>':t.min>=p.e?'<span class="a">Closed</span>':'<span class="mut">Upcoming</span>';
   h+=`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;margin-bottom:8px"><span>Hour ${p.n} · ${fmt(p.s)} – ${fmt(p.e)}</span>${b}</div>`});
  const can=c&&!rec[c.n-1];
- el.innerHTML=`<div class="card"><h3>${esc(me.name||me.id)}</h3><p>Roll no: <b>${esc(me.roll)}</b></p><p class="mut">${d} · college hours 11:00 AM – 4:30 PM</p><button class="btn" id="mk" ${can?'':'disabled'}>📸 Take live photo &amp; mark attendance</button><p class="err" id="ms">${can?'':(c?'This hour is already marked.':'No class hour is open right now.')}</p><div id="cam" hidden><video id="vid" autoplay playsinline muted style="width:100%;border-radius:14px;transform:scaleX(-1);background:#000"></video><br><br><button class="btn" id="cap" disabled>Capture &amp; mark</button></div></div>${h}<div class="card"><div class="bar"><span style="width:${mine}%"></span></div><p><b>${mine}%</b> overall attendance</p><p>Days marked so far: <b>${R.total_days||0}</b> · Hours present: <b>${R.my_count||0}</b> of <b>${(R.total_days||0)*5}</b></p></div>`;
- $('#mk').onclick=async()=>{const ms=$('#ms');window.__geo=await geoGate(ms);if(!window.__geo)return;
+ el.innerHTML=`<div class="card"><h3>${esc(me.name||me.id)}</h3><p>Roll no: <b>${esc(me.roll)}</b></p><p class="mut">${d} · college hours 11:00 AM – 4:30 PM</p><button class="btn" id="mk" ${can?'':'disabled'}>📸 Take live photo &amp; mark attendance</button><p class="err" id="ms">${can?'':(c?'This hour is already marked.':'No class hour is open right now.')}</p><div id="cam" hidden><video id="vid" autoplay playsinline muted style="width:100%;border-radius:14px;transform:scaleX(-1);background:#000"></video><br><br><button class="btn" id="cap" disabled>Capture &amp; mark</button></div></div>${h}<div class="card"><div class="bar"><span style="width:${mine}%"></span></div><p><b>${mine}%</b> overall attendance</p><p>Days marked so far: <b>${R.total_days||0}</b> · Hours present: <b>${R.my_count||0}</b> of <b>${(R.total_days||0)*5}</b></p><p>Standing: ${[60,70,80].map(x=>(mine>=x?'✅':'❌')+' '+x+'%').join(' · ')}</p><p><button class='btn' id='attcert' type='button'>⬇ Download attendance certificate (PDF)</button></p></div>`;
+ $('#attcert').onclick=()=>attCertPdf(R,mine).catch(e=>alert(e.message||'Could not make the certificate.'));$('#mk').onclick=async()=>{const ms=$('#ms');window.__geo=await geoGate(ms);if(!window.__geo)return;
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ms.textContent='The camera needs an https:// link in a browser that allows the camera.';return}
   ms.textContent='Starting camera…';
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});$('#vid').srcObject=stream;$('#cam').hidden=false;$('#cap').disabled=false;$('#mk').disabled=true;ms.textContent='Look at the camera and tap Capture.'}
@@ -335,8 +335,8 @@ act(el){const mine=D.acts.filter(x=>x.id===me.id);
  $('#sv').onclick=()=>{if(!$('#a').value.trim())return;D.acts.push({id:me.id,a:$('#a').value.trim(),d:$('#d').value});save();open('act','Activities')}},
 cert(el){SCAN=null;const list=D.certs.filter(x=>me.role==='staff'||x.id===me.id);
  const up=me.role==='student'?`<div class="card"><h3>Upload certificate</h3><label>Course name</label><input id="c"><label>Skill (e.g. Python, Tally, Web design)</label><input id="k"><label>Scanned copy (image, under 1 MB)</label><input id="f" type="file" accept="image/*"><br><br><button class="btn" id="sv">Upload</button> <span id="ok" class="a"></span></div>`:'';
- el.innerHTML=up+`<div class="card tw"><table><tr>${me.role==='staff'?'<th>Student</th>':''}<th>Course</th><th>Skill</th><th>Scan</th></tr>${list.map(x=>`<tr>${me.role==='staff'?`<td>${esc(x.id)}</td>`:''}<td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${x.img?`<a href="${x.img}" target="_blank" rel="noopener">View</a>`:'-'}</td></tr>`).join('')||'<tr><td>No certificates yet.</td></tr>'}</table></div>`;
- if(up)scanSetup();if(up)$('#sv').onclick=()=>{const f=$('#f').files[0];if(!$('#c').value.trim()){$('#ok').textContent='Enter the course name.';return}
+ el.innerHTML=up+(me.role==='staff'?bonaCard():'')+`<div class="card tw"><table><tr>${me.role==='staff'?'<th>Student</th>':''}<th>Course</th><th>Skill</th><th>Scan</th></tr>${list.map(x=>`<tr>${me.role==='staff'?`<td>${esc(x.id)}</td>`:''}<td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${x.img?`<a href="${x.img}" target="_blank" rel="noopener">View</a>`:'-'}</td></tr>`).join('')||'<tr><td>No certificates yet.</td></tr>'}</table></div>`;
+ if(me.role==='staff')bonaSetup();if(up)scanSetup();if(up)$('#sv').onclick=()=>{const f=$('#f').files[0];if(!$('#c').value.trim()){$('#ok').textContent='Enter the course name.';return}
   const add=img=>{D.certs.push({id:me.id,c:$('#c').value.trim(),k:$('#k').value.trim()||'General',img});save();open('cert','Certificates')};
   if(SCAN&&SCAN.data)return add(SCAN.data);if(!f)return add('');if(f.size>1048576){$('#ok').textContent='File is over 1 MB. Use a smaller scan.';return}
   const r=new FileReader();r.onload=()=>add(r.result);r.readAsDataURL(f)}},
@@ -1217,6 +1217,76 @@ async function scanSave(kind){
   }catch(e){
     if(msg)msg.textContent=e.message||'Could not save the scan.';
   }
+}
+
+/* ---- PDF certificates: student attendance certificate and staff bona fide certificate (college letterhead) ---- */
+async function pdfDoc(){const J=await loadJsPdf();return new J({unit:'mm',format:'a4'})}
+function pdfHead(doc,title){
+  try{doc.addImage(IMG.logo,'JPEG',14,10,26,26)}catch(e){}
+  doc.setTextColor(31,42,107);doc.setFont('times','bold');doc.setFontSize(13);
+  doc.text(XL_COLLEGE,105,16,{align:'center',maxWidth:180});
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(60);
+  doc.text('Pattabiram, Chennai - 600 072',105,22,{align:'center'});
+  doc.text('Affiliated to the University of Madras · Re-accredited by NAAC',105,27,{align:'center'});
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Department of Computer Applications · B.C.A.',105,33,{align:'center'});
+  doc.setDrawColor(242,169,0);doc.setLineWidth(.8);doc.line(14,38,196,38);
+  doc.setFillColor(31,42,107);doc.rect(14,43,182,9,'F');
+  doc.setTextColor(255);doc.setFont('times','bold');doc.setFontSize(13);doc.text(title,105,49,{align:'center'});
+  doc.setTextColor(0);
+}
+function pdfRows(doc,y,pairs){
+  doc.setFontSize(11);
+  pairs.forEach(([k,v],i)=>{const yy=y+i*9;doc.setFont('helvetica','bold');doc.text(k,20,yy);doc.setFont('helvetica','normal');doc.text(String(v),72,yy,{maxWidth:70})});
+  return y+pairs.length*9;
+}
+function pdfSign(doc,left,right){
+  doc.setTextColor(0);doc.setFontSize(10);doc.setFont('helvetica','bold');
+  doc.line(20,262,85,262);doc.text(left,20,268,{maxWidth:65});
+  doc.line(120,262,186,262);doc.text(right,120,268,{maxWidth:65});
+  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(120);
+  doc.text('Computer generated from the BCA Department Portal. Valid only with the signature of the HOD / Principal.',105,285,{align:'center',maxWidth:170});
+  doc.setTextColor(0);
+}
+const inchName=y=>(INCHARGE[y]||[]).map(id=>USERS[id]?USERS[id].n:id).join(' & ')||'—';
+const pdfPhoto=(doc,roll)=>{const p=PHOTO[roll];if(p)try{doc.addImage(p,'JPEG',150,60,36,44);doc.rect(150,60,36,44)}catch(e){}};
+function bonaCard(){
+  const ay=yearsIcanSee();
+  return `<div class="card"><h3>Bona fide certificate</h3><p class="mut small">Choose a student, then download the certificate as PDF.</p><div class="row"><select id="bfy">${ay.map(v=>`<option value="${v}">${YR[v]} (${v}CA)</option>`).join('')}</select><select id="bfr"></select><button class="btn" id="bfgo" type="button">Download PDF</button></div><p class="err" id="bfe"></p></div>`;
+}
+function bonaSetup(){
+  const fill=()=>{const y=$('#bfy').value;$('#bfr').innerHTML=rollsOf(+y).map(r=>`<option value="${r}">${r} · ${esc(NAMES[r]||'(name not added)')}</option>`).join('')};
+  $('#bfy').onchange=fill;fill();
+  $('#bfgo').onclick=async()=>{const e=$('#bfe');e.textContent='';const r=$('#bfr').value;
+    if(!r){e.textContent='Choose a student.';return}
+    try{await bonaPdf(r,+$('#bfy').value)}catch(err){e.textContent=err.message||'Could not make the certificate.'}};
+}
+async function bonaPdf(roll,y){
+  const name=NAMES[roll]||roll;
+  const doc=await pdfDoc();pdfHead(doc,'BONA FIDE CERTIFICATE');
+  doc.setFont('helvetica','normal');doc.setFontSize(12);
+  doc.text('This is to certify that the student named below is a bona fide student of this college.',20,62,{maxWidth:125});
+  const y1=pdfRows(doc,82,[
+    ['Student name',name],['Roll number',roll],['Programme','B.C.A. (Bachelor of Computer Applications)'],
+    ['Study year',YR[y]||y+'CA'],['Batch','20'+y+' – 20'+(y+3)],['Academic year','2026 – 2027'],
+    ['Class in-charge',inchName(y)],['Date of issue',nice(today())]]);
+  doc.setFontSize(10);doc.text('This certificate is issued on request for the purpose stated by the student.',20,y1+8,{maxWidth:170});
+  pdfPhoto(doc,roll);
+  pdfSign(doc,'Class In-charge: '+inchName(y),'Principal');
+  doc.save('BonaFide_'+roll+'.pdf');
+}
+async function attCertPdf(R,mine){
+  const doc=await pdfDoc();pdfHead(doc,'ATTENDANCE CERTIFICATE');
+  doc.setFont('helvetica','normal');doc.setFontSize(12);
+  doc.text('This is to certify that the student named below has the attendance recorded in the college register as shown.',20,62,{maxWidth:125});
+  const days=R.total_days||0,hrs=R.my_count||0;
+  const y1=pdfRows(doc,82,[
+    ['Student name',me.name||me.id],['Roll number',me.roll],['Study year',YR[me.yr]||''],
+    ['Days marked',days],['Hours present',hrs+' of '+(days*5)],['Attendance',mine+'%'],
+    ['Date of issue',nice(today())]]);
+  doc.setFontSize(10);doc.text('Attendance is counted from the hour-wise register up to the date of issue.',20,y1+8,{maxWidth:170});
+  pdfPhoto(doc,me.roll);
+  pdfSign(doc,'Class In-charge: '+inchName(me.yr),'Principal');
+  doc.save('Attendance_'+me.roll+'.pdf');
 }
 
 /* a login saved by the old (browser-only) version has no server session: send it back to the login page */
