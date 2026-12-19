@@ -612,7 +612,7 @@ async function xlSheet(title,sub,heads,widths,aligns,rows,photoCol,file){
   rows.forEach((rw,k)=>{
     const r=10+k,hasPh=!!(photoCol>=0&&rw.photo);
     ws.getRow(r).height=hasPh?36:(rw.head?22:18);
-    rw.v.forEach((v,i)=>{const c=ws.getCell(r,i+1);c.value=v;c.font={size:10,bold:!!rw.head};c.alignment={horizontal:aligns[i]||'center',vertical:'middle',wrapText:true};c.border=XL_BOX;if(rw.head)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:XL_PALE}}});
+    rw.v.forEach((v,i)=>{const c=ws.getCell(r,i+1);c.value=v;c.font={size:10,bold:!!rw.head};c.alignment={horizontal:aligns[i]||'center',vertical:'middle',wrapText:true};c.border=XL_BOX;if(rw.head)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:XL_PALE}};const sv=String(v);if(sv==='P'||sv==='Present'){c.font={size:10,bold:true,color:{argb:'FF1E7B34'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFD9F2DF'}}}else if(sv==='A'||sv==='Absent'){c.font={size:10,bold:true,color:{argb:'FFC62828'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFBDCDC'}}}});
     if(hasPh){const m=/^data:image\/(\w+);base64,(.*)$/.exec(rw.photo);
       if(m){try{const id=wb.addImage({base64:m[2],extension:m[1]==='png'?'png':'jpeg'});ws.addImage(id,{tl:{col:photoCol+0.15,row:r-1+0.1},ext:{width:40,height:40}})}catch(e){}}}
   });
@@ -624,15 +624,14 @@ async function xlSheet(title,sub,heads,widths,aligns,rows,photoCol,file){
 /* ---- one Excel sheet with the whole day's attendance for a batch (staff) ---- */
 async function dlAttXlsx(list,day,y,sel,btn,msg){btn.disabled=true;msg.textContent='Preparing the file…';
   try{
-    const rows=list.map(id=>{const r=day[id]||[];const ph=(r.find(z=>z&&z.p)||{}).p||'';
-      return{photo:ph,v:[id,NAMES[id]||'','',...[0,1,2,3,4].map(i=>r[i]?'Present'+(r[i].t?' ('+r[i].t+')':''):'Absent'),pct(id)+'%']}});
+    const rows=list.map(id=>{const r=day[id]||[];const ph=(r.find(z=>z&&z.p)||{}).p||'';const cnt=[0,1,2,3,4].filter(i=>r[i]).length;
+      return{photo:ph,v:[id,NAMES[id]||'','',...[0,1,2,3,4].map(i=>r[i]?'P':'A'),(cnt*20)+'%']}});
     await xlSheet('ATTENDANCE REGISTER',YR[y]+'  ·  Date: '+nice(sel)+'  ·  Generated '+nice(today()),
-      ['Roll No','Name','Photo',...PERIODS.map(p=>'Hour '+p.n),'Overall %'],
-      [16,28,14,18,18,18,18,18,13],['center','left','center','center','center','center','center','center','center'],rows,2,'Attendance_'+YR[y].replace(/\s+/g,'')+'_'+sel);
+      ['Roll No','Name','Photo',...PERIODS.map(p=>'Hour '+p.n),'Attendance %'],
+      [16,30,14,12,12,12,12,12,16],['center','left','center','center','center','center','center','center','center'],rows,2,'Attendance_'+YR[y].replace(/\s+/g,'')+'_'+sel);
     msg.textContent=''}
   catch(e){msg.textContent=e.message||'Could not make the Excel sheet.'}
   finally{btn.disabled=false}}
-
 const PAPERS={A4:{c:9,w:8.27,h:11.69},A3:{c:8,w:11.69,h:16.54},A2:{c:66,w:16.54,h:23.39},B5:{c:13,w:7.17,h:10.12},Letter:{c:1,w:8.5,h:11}};
 function buildSheet(X,id,get,max,paper){const pp=PAPERS[paper]||PAPERS.A4;
  const wb=new X.Workbook(),ws=wb.addWorksheet('Mark Sheet',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
@@ -1073,13 +1072,12 @@ async function repLoad(){
   const hidden=rollsOf(y).length-students.length;
 
   const xlRows=[];
-  const tm=z=>(z&&z.t?z.t.replace(/\s*\(\w+\)\s*$/,''):'');
   students.forEach(s=>{
-    xlRows.push({head:true,photo:'',v:[s.roll,s.name,s.attended+' of '+marked.length+' days attended','','','','','','','',s.pct+'%','','']});
+    xlRows.push({head:true,photo:'',v:[s.roll,s.name,'',s.attended+' of '+marked.length+' days attended','','','','','',s.pct+'%']});
     s.days.forEach(x=>{
       const hs=x.row?x.row.h:[null,null,null,null,null];
-      const ts=hs.map(tm).filter(Boolean);
-      xlRows.push({photo:x.row?x.row.photo:'',v:[s.roll,s.name,nice(x.d)+' ('+repDow(x.d)+')','',...[0,1,2,3,4].map(k=>hs[k]?'P':'A'),x.h+'/5',repFlag(x.h)[0],ts[0]||'',ts[ts.length-1]||'']});
+      const cnt=hs.filter(Boolean).length;
+      xlRows.push({photo:x.row?x.row.photo:'',v:[s.roll,s.name,'',nice(x.d)+' ('+repDow(x.d)+')',...[0,1,2,3,4].map(k=>hs[k]?'P':'A'),(cnt*20)+'%']});
     });
   });
   out.innerHTML=`<div class="card">
@@ -1118,10 +1116,10 @@ async function repLoad(){
   };
   $('#rr').onchange=e=>{REP.roll=e.target.value;drawList()};
   $('#rcsv').onclick=()=>xlSheet('ATTENDANCE REPORT  ·  STUDENT-WISE',YR[y]+'  ·  '+nice(f)+' to '+nice(t)+'  ·  Generated '+nice(today()),
-    ['Roll No','Name','Date','Photo','Hour 1','Hour 2','Hour 3','Hour 4','Hour 5','Hours','Flag','In time','Out time'],
-    [16,28,14,14,11,11,11,11,11,12,14,14,12],
-    ['center','left','center','center','center','center','center','center','center','center','center','center','center'],
-    xlRows,3,'AttendanceReport_'+YR[y].replace(/\s+/g,'')+'_'+f+'_to_'+t).catch(e=>alert(e.message||'Could not make the Excel sheet.'));
+    ['Roll No','Name','Photo','Date','Hour 1','Hour 2','Hour 3','Hour 4','Hour 5','Attendance %'],
+    [16,30,14,22,12,12,12,12,12,16],
+    ['center','left','center','center','center','center','center','center','center','center'],
+    xlRows,2,'AttendanceReport_'+YR[y].replace(/\s+/g,'')+'_'+f+'_to_'+t).catch(e=>alert(e.message||'Could not make the Excel sheet.'));
   drawList();
   msg.textContent=marked.length?'Loaded '+marked.length+' days'+(fail?' · '+fail+' days could not be loaded':'')+'.':'No attendance is marked in this range.';
 }
