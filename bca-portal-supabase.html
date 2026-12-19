@@ -311,7 +311,7 @@ async att(el){if(me.role==='student'&&me.roll)me.attOk=true;if(!me.attOk){el.inn
   const b=r?`<span class="p">Marked ${esc(r.t)}</span>`:c&&c.n===p.n?'<b style="color:var(--pri)">Open now</b>':t.min>=p.e?'<span class="a">Closed</span>':'<span class="mut">Upcoming</span>';
   h+=`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;margin-bottom:8px"><span>Hour ${p.n} · ${fmt(p.s)} – ${fmt(p.e)}</span>${b}</div>`});
  const can=c&&!rec[c.n-1];
- el.innerHTML=`<div class="card"><h3>${esc(me.name||me.id)}</h3><p>Roll no: <b>${esc(me.roll)}</b></p><p class="mut">${d} · college hours 11:00 AM – 4:30 PM</p><button class="btn" id="mk" ${can?'':'disabled'}>📸 Take live photo &amp; mark attendance</button><p class="err" id="ms">${can?'':(c?'This hour is already marked.':'No class hour is open right now.')}</p><div id="cam" hidden><video id="vid" autoplay playsinline muted style="width:100%;border-radius:14px;transform:scaleX(-1);background:#000"></video><br><br><button class="btn" id="cap" disabled>Capture &amp; mark</button></div></div>${h}<div class="card"><div class="bar"><span style="width:${mine}%"></span></div><p><b>${mine}%</b> overall attendance</p></div>`;
+ el.innerHTML=`<div class="card"><h3>${esc(me.name||me.id)}</h3><p>Roll no: <b>${esc(me.roll)}</b></p><p class="mut">${d} · college hours 11:00 AM – 4:30 PM</p><button class="btn" id="mk" ${can?'':'disabled'}>📸 Take live photo &amp; mark attendance</button><p class="err" id="ms">${can?'':(c?'This hour is already marked.':'No class hour is open right now.')}</p><div id="cam" hidden><video id="vid" autoplay playsinline muted style="width:100%;border-radius:14px;transform:scaleX(-1);background:#000"></video><br><br><button class="btn" id="cap" disabled>Capture &amp; mark</button></div></div>${h}<div class="card"><div class="bar"><span style="width:${mine}%"></span></div><p><b>${mine}%</b> overall attendance</p><p>Days marked so far: <b>${R.total_days||0}</b> · Hours present: <b>${R.my_count||0}</b> of <b>${(R.total_days||0)*5}</b></p></div>`;
  $('#mk').onclick=async()=>{const ms=$('#ms');window.__geo=await geoGate(ms);if(!window.__geo)return;
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ms.textContent='The camera needs an https:// link in a browser that allows the camera.';return}
   ms.textContent='Starting camera…';
@@ -530,6 +530,12 @@ async function dlSubjectXlsx(course,year,dr,pb,c,btn,msg){btn.disabled=true;msg.
   try{
     const rows=ids(year).map(id=>{const d=dr[id]||{},both=d.i!=null&&d.e!=null,tot=both?d.i+d.e:null,max=c.ia+c.ea,pc=both?tot*100/max:null;
       return{v:[rollFor(id),who(id),d.i??'-',d.e??'-',both?+tot.toFixed(2):'-',pc!=null?pc.toFixed(2)+'%':'-',pc!=null?passOf(tot,max):'-']}});
+  const scored=rows.filter(r=>typeof r.v[4]==='number'),maxT=c.ia+c.ea;
+  const pass=rows.filter(r=>r.v[6]==='Pass').length,fail=rows.filter(r=>r.v[6]==='Fail').length;
+  const avg=scored.length?(scored.reduce((a,r)=>a+r.v[4],0)*100/(scored.length*maxT)).toFixed(2)+'%':'-';
+  const passPct=(pass+fail)?(pass*100/(pass+fail)).toFixed(1)+'%':'-';
+  rows.push({head:true,v:['CLASS','Overall percentage (all students)','','','',avg,'']});
+  rows.push({head:true,v:['SUMMARY','Students: '+(pass+fail),'Pass: '+pass,'Fail: '+fail,'',passPct+' pass','']});
     await xlSheet('MARKS REGISTER  ·  '+course+'  ·  '+c.n.toUpperCase(),
       YR[year]+'  ·  Internal out of '+c.ia+', External out of '+c.ea+'  ·  Generated '+nice(today()),
       ['Roll No','Student','Internal','External','Total','%','Result'],[16,32,13,13,13,13,13],
