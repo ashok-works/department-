@@ -380,9 +380,24 @@ async mon(el){const ay0=yearsIcanSee();let y=ay0[0]||26,sel=today();const live=m
    return`<td class="a">A${canEdit?`<br><button class="btn sm" data-present="${id}|${p.n}">Mark present</button>`:''}</td>`};
   const rows=list.map(id=>{const r=day[id]||[];const ph=PHOTO[id];return`<tr><td>${esc(id)}</td><td>${ph?`<img class="th" src="${ph}" alt="">`:''}${esc(NAMES[id]||'')}</td>`+[0,1,2,3,4].map(i=>cellHtml(id,i,r[i])).join('')+`<td>${pct(id)}%</td></tr>`}).join('');
   const pc=list.filter(id=>(day[id]||[]).some(Boolean)).length;
-  el.innerHTML=`<div class="card"><div class="row"><div><label>Year</label><select id="y">${ay.map(v=>`<option value="${v}" ${v===y?'selected':''}>${YR[v]} (${v}CA roll nos.)</option>`).join('')}</select></div><div><label>Date</label><input type="date" id="dt" value="${sel}"></div></div><p><b class="p">${pc} present</b> · <b class="a">${list.length-pc} absent</b> · ${list.length} total</p>${canEdit?'<p class="mut">Tap Mark present / Mark absent to correct a student’s attendance for an hour.</p>':''}<div class="links"><button class="btn sm" id="attx">Download Excel</button></div><p class="err" id="attxmsg"></p></div><div class="card tw"><table><tr><th>ID</th><th>Name</th>${PERIODS.map(p=>`<th>H${p.n}</th>`).join('')}<th>Overall</th></tr>${rows}</table></div>`;
+  el.innerHTML=`<div class="card"><div class="row"><div><label>Year</label><select id="y">${ay.map(v=>`<option value="${v}" ${v===y?'selected':''}>${YR[v]} (${v}CA roll nos.)</option>`).join('')}</select></div><div><label>Date</label><input type="date" id="dt" value="${sel}"></div></div><p><b class="p">${pc} present</b> · <b class="a">${list.length-pc} absent</b> · ${list.length} total</p>${canEdit?'<p class="mut">Tap Mark present / Mark absent to correct a student’s attendance for an hour.</p>':''}<div class="links"><button class="btn sm" id="attx">Download Excel</button>${canEdit?'<button class="btn sm" id="markall">Mark all present</button><button class="btn sm alt" id="unmarkall">Mark all absent</button>':''}</div><p class="err" id="attxmsg"></p></div><div class="card tw"><table><tr><th>ID</th><th>Name</th>${PERIODS.map(p=>`<th>H${p.n}</th>`).join('')}<th>Overall</th></tr>${rows}</table></div>`;
   $('#y').onchange=e=>{y=+e.target.value;draw()};$('#dt').onchange=e=>{sel=e.target.value||today();draw()};
   $('#attx').onclick=()=>dlAttXlsx(list,day,y,sel,$('#attx'),$('#attxmsg'));
+  if(canEdit){
+    const bulk=async(present)=>{
+      if(!confirm((present?'Mark ALL students PRESENT':'Mark ALL students ABSENT')+' for all 5 hours on '+sel+'?'))return;
+      const todo=[];list.forEach(id=>PERIODS.forEach((p,i)=>{const has=!!(day[id]&&day[id][i]);if(has!==present)todo.push([id,p.n])}));
+      const msg=$('#attxmsg'),btns=[$('#markall'),$('#unmarkall')];btns.forEach(b=>{if(b)b.disabled=true});
+      let done=0,fail=0;const q=todo.slice();
+      const worker=async()=>{while(q.length){const [roll,h]=q.shift();
+        try{await rpc('att_staff_set',{p_roll:roll,p_day:sel,p_hour:+h,p_present:present})}catch(e){fail++}
+        done++;msg.textContent='Updating '+done+' of '+todo.length+'…'}};
+      await Promise.all([worker(),worker(),worker(),worker()]);
+      msg.textContent=(fail?fail+' could not be updated. ':'')+(todo.length?'Done: '+(done-fail)+' updated.':'Nothing to change, all students already in that state.');
+      draw();
+    };
+    $('#markall').onclick=()=>bulk(true);$('#unmarkall').onclick=()=>bulk(false);
+  }
   if(canEdit)el.querySelectorAll('[data-present],[data-absent]').forEach(b=>b.onclick=async()=>{
    const present=!!b.dataset.present,[roll,hour]=(b.dataset.present||b.dataset.absent).split('|');
    b.disabled=true;
