@@ -333,12 +333,12 @@ res(el){const rows=D.marks.filter(x=>me.role==='staff'||x.id===me.id);
 act(el){const mine=D.acts.filter(x=>x.id===me.id);
  el.innerHTML=`<div class="card"><h3>Add curriculum activity</h3><label>Activity</label><input id="a" placeholder="e.g. Seminar, Hackathon, NSS camp"><label>Date</label><input id="d" type="date" value="${today()}"><br><br><button class="btn" id="sv">Add activity</button></div><div class="card tw"><table><tr><th>Activity</th><th>Date</th></tr>${mine.map(x=>`<tr><td>${esc(x.a)}</td><td>${x.d}</td></tr>`).join('')||'<tr><td>No activities yet.</td></tr>'}</table></div>`;
  $('#sv').onclick=()=>{if(!$('#a').value.trim())return;D.acts.push({id:me.id,a:$('#a').value.trim(),d:$('#d').value});save();open('act','Activities')}},
-cert(el){const list=D.certs.filter(x=>me.role==='staff'||x.id===me.id);
+cert(el){SCAN=null;const list=D.certs.filter(x=>me.role==='staff'||x.id===me.id);
  const up=me.role==='student'?`<div class="card"><h3>Upload certificate</h3><label>Course name</label><input id="c"><label>Skill (e.g. Python, Tally, Web design)</label><input id="k"><label>Scanned copy (image, under 1 MB)</label><input id="f" type="file" accept="image/*"><br><br><button class="btn" id="sv">Upload</button> <span id="ok" class="a"></span></div>`:'';
  el.innerHTML=up+`<div class="card tw"><table><tr>${me.role==='staff'?'<th>Student</th>':''}<th>Course</th><th>Skill</th><th>Scan</th></tr>${list.map(x=>`<tr>${me.role==='staff'?`<td>${esc(x.id)}</td>`:''}<td>${esc(x.c)}</td><td>${esc(x.k)}</td><td>${x.img?`<a href="${x.img}" target="_blank" rel="noopener">View</a>`:'-'}</td></tr>`).join('')||'<tr><td>No certificates yet.</td></tr>'}</table></div>`;
- if(up)$('#sv').onclick=()=>{const f=$('#f').files[0];if(!$('#c').value.trim()){$('#ok').textContent='Enter the course name.';return}
+ if(up)scanSetup();if(up)$('#sv').onclick=()=>{const f=$('#f').files[0];if(!$('#c').value.trim()){$('#ok').textContent='Enter the course name.';return}
   const add=img=>{D.certs.push({id:me.id,c:$('#c').value.trim(),k:$('#k').value.trim()||'General',img});save();open('cert','Certificates')};
-  if(!f)return add('');if(f.size>1048576){$('#ok').textContent='File is over 1 MB. Use a smaller scan.';return}
+  if(SCAN&&SCAN.data)return add(SCAN.data);if(!f)return add('');if(f.size>1048576){$('#ok').textContent='File is over 1 MB. Use a smaller scan.';return}
   const r=new FileReader();r.onload=()=>add(r.result);r.readAsDataURL(f)}},
 skill(el){const src=D.certs.filter(x=>me.role==='staff'||x.id===me.id),c={};src.forEach(x=>c[x.k]=(c[x.k]||0)+1);
  const mx=Math.max(1,...Object.values(c));
@@ -1124,6 +1124,94 @@ async function repLoad(){
   msg.textContent=marked.length?'Loaded '+marked.length+' days'+(fail?' · '+fail+' days could not be loaded':'')+'.':'No attendance is marked in this range.';
 }
 FIC.splice(1,0,['rep','📋','Attendance Report']);
+
+/* ---- camera scanner for certificate uploads: crops to the guide frame, cleans it to grey, saves as JPG or PDF (under 1 MB) ---- */
+let SCAN=null,scanStream=null;
+const scanStop=()=>{if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}};
+function scanEnhance(src,W,H){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(src,0,0,W,H);
+  const d=x.getImageData(0,0,W,H),p=d.data,h=new Array(256).fill(0);
+  for(let i=0;i<p.length;i+=4){const g=Math.round(p[i]*.299+p[i+1]*.587+p[i+2]*.114);p[i]=p[i+1]=p[i+2]=g;h[g]++}
+  const tot=W*H;let lo=0,acc=0;while(lo<255&&(acc+=h[lo])<tot*.01)lo++;
+  let hi=255;acc=0;while(hi>0&&(acc+=h[hi])<tot*.01)hi--;
+  const span=Math.max(1,hi-lo);
+  for(let i=0;i<p.length;i+=4){let v=(p[i]-lo)*255/span;v=v<0?0:v>255?255:v;p[i]=p[i+1]=p[i+2]=v}
+  x.putImageData(d,0,0);return c;
+}
+function loadJsPdf(){
+  if(window.jspdf)return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise((res,rej)=>{const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload=()=>res(window.jspdf.jsPDF);
+    s.onerror=()=>rej(new Error('Could not load the PDF tool. Check the internet connection.'));
+    document.head.appendChild(s)});
+}
+function scanSetup(){
+  const f=$('#f');if(!f||$('#scanbtn'))return;
+  const bar=document.createElement('div');bar.className='row';bar.style.marginTop='8px';
+  bar.innerHTML='<button class="btn alt sm" id="scanbtn" type="button">📷 Scan with camera</button> <span class="mut small" id="scanmsg"></span>';
+  const box=document.createElement('div');box.id='scanbox';box.className='card';box.hidden=true;
+  f.parentNode.insertBefore(bar,f.nextSibling);bar.parentNode.insertBefore(box,bar.nextSibling);
+  $('#scanbtn').onclick=()=>scanOpen();
+  f.onchange=()=>{SCAN=null;$('#scanmsg').textContent=''};
+}
+async function scanOpen(){
+  const box=$('#scanbox');box.hidden=false;
+  box.innerHTML='<h3>Scan certificate</h3><p class="mut small">Put the certificate inside the dashed frame, in good light, on a dark background.</p>'+
+    '<div style="position:relative;max-width:480px"><video id="scv" autoplay muted playsinline style="width:100%;border-radius:10px;background:#000"></video>'+
+    '<div style="position:absolute;inset:6% 6% 14% 6%;border:3px dashed #fff;border-radius:8px;pointer-events:none"></div></div>'+
+    '<div class="row" style="margin-top:10px"><button class="btn" id="sccap" type="button">Capture</button><button class="btn alt" id="sccan" type="button">Cancel</button></div><p class="err" id="scerr"></p>';
+  $('#sccan').onclick=()=>{scanStop();box.hidden=true;box.innerHTML=''};
+  $('#sccap').onclick=scanCapture;
+  try{
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920}},audio:false});
+    const v=$('#scv');if(!v){scanStop();return}
+    v.srcObject=scanStream;await v.play();
+  }catch(e){
+    scanStop();const m=$('#scerr');if(m)m.textContent='Camera could not start. Allow camera access, or use the file upload above.';
+  }
+}
+function scanCapture(){
+  const v=$('#scv');
+  if(!v||!v.videoWidth){$('#scerr').textContent='Camera is not ready yet. Wait a second and try again.';return}
+  const vw=v.videoWidth,vh=v.videoHeight;
+  const sx=Math.round(vw*.06),sy=Math.round(vh*.06),sw=Math.round(vw*.88),sh=Math.round(vh*.80);
+  const scale=Math.min(1,1600/sw),W=Math.round(sw*scale),H=Math.round(sh*scale);
+  const raw=document.createElement('canvas');raw.width=W;raw.height=H;
+  raw.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,W,H);
+  scanStop();
+  SCAN={canvas:scanEnhance(raw,W,H),data:null};
+  const box=$('#scanbox');
+  box.innerHTML='<h3>Check the scan</h3><img id="scpv" alt="" style="max-width:100%;border-radius:8px;border:1px solid #ddd">'+
+    '<div class="row" style="margin-top:10px"><button class="btn" id="scjpg" type="button">Use as image (JPG)</button><button class="btn alt" id="scpdf" type="button">Use as PDF</button><button class="btn alt" id="scagain" type="button">Retake</button></div><p class="err" id="scerr"></p>';
+  $('#scpv').src=SCAN.canvas.toDataURL('image/jpeg',.85);
+  $('#scjpg').onclick=()=>scanSave('jpg');
+  $('#scpdf').onclick=()=>scanSave('pdf');
+  $('#scagain').onclick=()=>scanOpen();
+}
+function scanFit(make){
+  for(const q of [.85,.7,.55,.4]){const d=make(q);if(d.length*.75<=950000)return d}
+  throw new Error('This scan is still over 1 MB. Retake it closer, or with better light.');
+}
+async function scanSave(kind){
+  const msg=$('#scerr');if(msg)msg.textContent='Preparing…';
+  try{
+    let data;
+    if(kind==='jpg'){
+      data=scanFit(q=>SCAN.canvas.toDataURL('image/jpeg',q));
+    }else{
+      const J=await loadJsPdf();const c=SCAN.canvas;
+      data=scanFit(q=>{const pdf=new J({orientation:c.width>c.height?'l':'p',unit:'px',format:[c.width,c.height]});
+        pdf.addImage(c.toDataURL('image/jpeg',q),'JPEG',0,0,c.width,c.height);return pdf.output('datauristring')});
+    }
+    SCAN.data=data;
+    const kb=Math.round(data.length*.75/1024);
+    $('#scanbox').hidden=true;$('#scanbox').innerHTML='';
+    $('#scanmsg').textContent='Scan ready ('+(kind==='pdf'?'PDF':'JPG')+', '+kb+' KB). Now press Upload.';
+  }catch(e){
+    if(msg)msg.textContent=e.message||'Could not save the scan.';
+  }
+}
 
 /* a login saved by the old (browser-only) version has no server session: send it back to the login page */
 if(me){if(!me.token){try{sessionStorage.removeItem(SK)}catch(e){}location.reload()}else rpc('portal_me').catch(()=>{})}
