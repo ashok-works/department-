@@ -950,6 +950,123 @@ VIEWS.reset=el=>{const list=Object.keys(USERS).filter(id=>isHod()?id!==HOD:(!me.
  el.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{if(!await ask('Reset the password for '+USERS[b.dataset.r].n+' to 2026?'))return;
   try{await rpc('portal_reset_password',{p_target:b.dataset.r});alert('Done. The password is now 2026.')}catch(e){alert(e.message)}})};
 
+/* ===== Attendance report: day-wise with live photos, one group per student (staff) ===== */
+const REP={from:'2026-06-01',to:'',year:26,roll:'',token:null};
+const repFlag=h=>h>=4?['Present','#1e9e6a']:h>=2?['Half Day','#b7791f']:['Absent','#d6256e'];
+const repDow=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-IN',{weekday:'short',timeZone:'UTC'});
+VIEWS.rep=el=>{
+  const ay=yearsIcanSee();
+  if(!ay.length){el.innerHTML='<div class="card empty">No class year is assigned to this staff login.</div>';return}
+  if(!REP.to)REP.to=today();
+  if(!ay.includes(REP.year))REP.year=ay[0];
+  el.classList.add('wide');
+  el.innerHTML=`<div class="card">
+    <h3>Attendance report · day-wise with photos</h3>
+    <div class="row">
+      <div><label>Year</label><select id="ry">${ay.map(v=>`<option value="${v}"${v===REP.year?' selected':''}>${YR[v]}</option>`).join('')}</select></div>
+      <div><label>From</label><input type="date" id="rf" value="${REP.from}"></div>
+      <div><label>To</label><input type="date" id="rt" value="${REP.to}" max="${today()}"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm alt" id="rp1">Current semester</button>
+      <button class="btn sm alt" id="rp2">Even sem 2025-26</button>
+      <button class="btn" id="rgo">Load report</button>
+    </div>
+    <p class="mut small" id="rmsg">Current semester starts 1 Jun 2026 (change From if needed). Sundays are skipped and days with no attendance are not shown. The photo is the student's first live capture that day. Present = 4 or 5 hours, Half Day = 2 or 3, Absent = 0 or 1.</p>
+  </div><div id="rout"></div>`;
+  $('#ry').onchange=e=>{REP.year=+e.target.value};
+  $('#rf').onchange=e=>{REP.from=e.target.value};
+  $('#rt').onchange=e=>{REP.to=e.target.value};
+  $('#rp1').onclick=()=>{$('#rf').value='2026-06-01';$('#rt').value=today();repLoad()};
+  $('#rp2').onclick=()=>{$('#rf').value='2025-11-24';$('#rt').value='2026-04-06';repLoad()};
+  $('#rgo').onclick=repLoad;
+};
+
+async function repLoad(){
+  const msg=$('#rmsg'),out=$('#rout');
+  const y=REP.year,f=$('#rf').value,t0=$('#rt').value||today(),t=t0>today()?today():t0;
+  if(!f||!t||f>t){msg.textContent='Choose a valid From and To date.';return}
+  const days=[];for(let d=f;d<=t;d=shift(d,1))if(new Date(d+'T00:00:00Z').getUTCDay()!==0)days.push(d);
+  if(days.length>200){msg.textContent='Choose a shorter range (up to 200 working days at a time).';return}
+  REP.from=f;REP.to=t;
+  const token=REP.token={};
+  const got={};let done=0,fail=0;const q=days.slice();
+  out.innerHTML='<div class="card mut">Loading attendance…</div>';
+  const worker=async()=>{while(q.length){const d=q.shift();
+    try{got[d]=((await rpc('att_day',{p_day:d,p_year:y}))||{}).rows||[]}catch(e){fail++;got[d]=[]}
+    done++;if(REP.token===token)msg.textContent='Loading '+done+' of '+days.length+' days…'}};
+  await Promise.all([worker(),worker(),worker()]);
+  if(REP.token!==token)return;
+  if(fail===days.length){out.innerHTML='';errBox(out,new Error('Could not load attendance. Check the connection and try again.'));return}
+
+  const marked=days.filter(d=>got[d].length);
+  const rec={};
+  marked.forEach(d=>got[d].forEach(x=>{
+    const hr=+x.hour;if(!(hr>=1&&hr<=5))return;
+    const r=rec[x.roll]=rec[x.roll]||{};
+    const row=r[d]=r[d]||{h:[null,null,null,null,null],photo:''};
+    row.h[hr-1]={t:x.t||''};
+    if(!row.photo&&x.photo)row.photo=x.photo;
+  }));
+  const students=rollsOf(y).filter(r=>rec[r]).map(r=>{
+    const ds=marked.map(d=>{const row=rec[r][d]||null;return{d,row,h:row?row.h.filter(Boolean).length:0}});
+    const hours=ds.reduce((a,x)=>a+x.h,0);
+    return{roll:r,name:NAMES[r]||'',days:ds,attended:ds.filter(x=>x.h>=2).length,pct:marked.length?Math.round(hours*100/(marked.length*5)):0}});
+  const byRoll={};students.forEach(s=>byRoll[s.roll]=s);
+  const hidden=rollsOf(y).length-students.length;
+
+  const csvRows=[['Roll no','Name','Date','Hour 1','Hour 2','Hour 3','Hour 4','Hour 5','Hours','Flag','In time','Out time']];
+  students.forEach(s=>s.days.forEach(x=>{
+    const ts=x.row?x.row.h.filter(Boolean).map(z=>z.t).filter(Boolean):[];
+    csvRows.push([s.roll,s.name,x.d,...[0,1,2,3,4].map(k=>x.row&&x.row.h[k]?'P':'A'),x.h,repFlag(x.h)[0],ts[0]||'',ts[ts.length-1]||'']);
+  }));
+
+  out.innerHTML=`<div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b>${marked.length}</b> working days with attendance · <b>${students.length}</b> students shown${hidden?' · '+hidden+' with no attendance hidden':''}</div>
+      <div class="row">
+        <select id="rr" aria-label="Student"><option value="">All students (${students.length})</option>${students.map(s=>`<option value="${esc(s.roll)}"${REP.roll===s.roll?' selected':''}>${esc(s.roll)} · ${esc(s.name)}</option>`).join('')}</select>
+        <button class="btn sm mint" id="rcsv">Download CSV</button>
+      </div>
+    </div>
+  </div><div id="rlist"></div>`;
+
+  const fill=det=>{
+    const s=byRoll[det.dataset.roll];if(!s||det.dataset.done)return;det.dataset.done='1';
+    const rows=s.days.map((x,i)=>{
+      const hs=x.row?x.row.h:[null,null,null,null,null];
+      const ts=hs.filter(Boolean).map(z=>z.t).filter(Boolean);
+      const fl=repFlag(x.h);
+      const ph=x.row&&x.row.photo?`<img class="th" src="${esc(x.row.photo)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px">`:'<span class="mut">—</span>';
+      return `<tr><td>${i+1}</td><td>${nice(x.d)}<br><small class="mut">${repDow(x.d)}</small></td><td>${ph}</td><td>${esc(ts[0]||'—')}</td><td>${esc(ts[ts.length-1]||'—')}</td>`+
+        [0,1,2,3,4].map(k=>`<td style="text-align:center;font-weight:700;color:${hs[k]?'#1e9e6a':'#d6256e'}">${hs[k]?'✔':'✘'}</td>`).join('')+
+        `<td style="text-align:center">${x.h}/5</td><td><b style="color:${fl[1]}">${fl[0]}</b></td></tr>`;
+    }).join('');
+    det.querySelector('.rb').innerHTML=`<div class="card tw"><table><tr><th>#</th><th>Date</th><th>Photo</th><th>In</th><th>Out</th><th>H1</th><th>H2</th><th>H3</th><th>H4</th><th>H5</th><th>Hours</th><th>Flag</th></tr>${rows}</table></div>`;
+  };
+  const drawList=()=>{
+    const L=$('#rlist');
+    const shown=REP.roll?students.filter(s=>s.roll===REP.roll):students;
+    L.innerHTML=shown.map(s=>`<details class="rg" data-roll="${esc(s.roll)}" style="margin-top:10px"${REP.roll?' open':''}>
+      <summary><b>${esc(s.roll)}</b> ${esc(s.name)} <span class="mut">· ${s.attended} of ${marked.length} days attended · ${s.pct}% of hours</span></summary>
+      <div class="rb"></div></details>`).join('')||'<div class="card empty">No student has attendance in this range.</div>';
+    L.querySelectorAll('details.rg').forEach(det=>{
+      det.addEventListener('toggle',()=>{if(det.open)fill(det)});
+      if(REP.roll)fill(det);
+    });
+  };
+  $('#rr').onchange=e=>{REP.roll=e.target.value;drawList()};
+  $('#rcsv').onclick=()=>{
+    const bl=new Blob(['\ufeff'+csvRows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv'});
+    const u=URL.createObjectURL(bl),a=document.createElement('a');
+    a.href=u;a.download='attendance-'+y+'-'+f+'-to-'+t+'.csv';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),4000);
+  };
+  drawList();
+  msg.textContent=marked.length?'Loaded '+marked.length+' days'+(fail?' · '+fail+' days could not be loaded':'')+'.':'No attendance is marked in this range.';
+}
+FIC.splice(1,0,['rep','📋','Attendance Report']);
+
 /* a login saved by the old (browser-only) version has no server session: send it back to the login page */
 if(me){if(!me.token){try{sessionStorage.removeItem(SK)}catch(e){}location.reload()}else rpc('portal_me').catch(()=>{})}
 
