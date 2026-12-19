@@ -611,8 +611,8 @@ async function xlSheet(title,sub,heads,widths,aligns,rows,photoCol,file){
   try{const lg=wb.addImage({base64:IMG.logo.replace(/^data:image\/\w+;base64,/,''),extension:'jpeg'});ws.addImage(lg,{tl:{col:0.12,row:0.1},ext:{width:86,height:86}})}catch(e){}
   rows.forEach((rw,k)=>{
     const r=10+k,hasPh=!!(photoCol>=0&&rw.photo);
-    ws.getRow(r).height=hasPh?36:18;
-    rw.v.forEach((v,i)=>{const c=ws.getCell(r,i+1);c.value=v;c.font={size:10};c.alignment={horizontal:aligns[i]||'center',vertical:'middle',wrapText:true};c.border=XL_BOX});
+    ws.getRow(r).height=hasPh?36:(rw.head?22:18);
+    rw.v.forEach((v,i)=>{const c=ws.getCell(r,i+1);c.value=v;c.font={size:10,bold:!!rw.head};c.alignment={horizontal:aligns[i]||'center',vertical:'middle',wrapText:true};c.border=XL_BOX;if(rw.head)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:XL_PALE}}});
     if(hasPh){const m=/^data:image\/(\w+);base64,(.*)$/.exec(rw.photo);
       if(m){try{const id=wb.addImage({base64:m[2],extension:m[1]==='png'?'png':'jpeg'});ws.addImage(id,{tl:{col:photoCol+0.15,row:r-1+0.1},ext:{width:40,height:40}})}catch(e){}}}
   });
@@ -1073,11 +1073,15 @@ async function repLoad(){
   const hidden=rollsOf(y).length-students.length;
 
   const xlRows=[];
-  students.forEach(s=>s.days.forEach(x=>{
-    const hs=x.row?x.row.h:[null,null,null,null,null];
-    const ts=hs.filter(Boolean).map(z=>z.t).filter(Boolean);
-    xlRows.push({photo:x.row?x.row.photo:'',v:[s.roll,s.name,nice(x.d),'',...[0,1,2,3,4].map(k=>hs[k]?'P':'A'),x.h+'/5',repFlag(x.h)[0],ts[0]||'',ts[ts.length-1]||'']});
-  }));
+  const tm=z=>(z&&z.t?z.t.replace(/\s*\(\w+\)\s*$/,''):'');
+  students.forEach(s=>{
+    xlRows.push({head:true,photo:'',v:[s.roll,s.name,s.attended+' of '+marked.length+' days attended','','','','','','','',s.pct+'%','','']});
+    s.days.forEach(x=>{
+      const hs=x.row?x.row.h:[null,null,null,null,null];
+      const ts=hs.map(tm).filter(Boolean);
+      xlRows.push({photo:x.row?x.row.photo:'',v:[s.roll,s.name,nice(x.d)+' ('+repDow(x.d)+')','',...[0,1,2,3,4].map(k=>hs[k]?'P':'A'),x.h+'/5',repFlag(x.h)[0],ts[0]||'',ts[ts.length-1]||'']});
+    });
+  });
   out.innerHTML=`<div class="card">
     <div class="row" style="justify-content:space-between">
       <div><b>${marked.length}</b> working days with attendance · <b>${students.length}</b> students shown${hidden?' · '+hidden+' with no attendance hidden':''}</div>
@@ -1113,7 +1117,7 @@ async function repLoad(){
     });
   };
   $('#rr').onchange=e=>{REP.roll=e.target.value;drawList()};
-  $('#rcsv').onclick=()=>xlSheet('ATTENDANCE REPORT',YR[y]+'  ·  '+nice(f)+' to '+nice(t)+'  ·  Generated '+nice(today()),
+  $('#rcsv').onclick=()=>xlSheet('ATTENDANCE REPORT  ·  STUDENT-WISE',YR[y]+'  ·  '+nice(f)+' to '+nice(t)+'  ·  Generated '+nice(today()),
     ['Roll No','Name','Date','Photo','Hour 1','Hour 2','Hour 3','Hour 4','Hour 5','Hours','Flag','In time','Out time'],
     [16,28,14,14,11,11,11,11,11,12,14,14,12],
     ['center','left','center','center','center','center','center','center','center','center','center','center','center'],
