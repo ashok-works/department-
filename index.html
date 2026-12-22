@@ -1224,12 +1224,13 @@ async function scanSave(kind){
 async function pdfDoc(){const J=await loadJsPdf();return new J({unit:'mm',format:'a4'})}
 function pdfHead(doc,title){
   try{doc.addImage(IMG.logo,'JPEG',14,10,26,26)}catch(e){}
+  const cx=118;
   doc.setTextColor(31,42,107);doc.setFont('times','bold');doc.setFontSize(13);
-  doc.text(XL_COLLEGE,105,16,{align:'center',maxWidth:180});
+  XL_COLLEGE.replace(' CUNNAN','\nCUNNAN').split('\n').forEach((l,i)=>doc.text(l,cx,14+i*5.5,{align:'center'}));
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(60);
-  doc.text('Pattabiram, Chennai - 600 072',105,22,{align:'center'});
-  doc.text('Affiliated to the University of Madras · Re-accredited by NAAC',105,27,{align:'center'});
-  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Department of Computer Applications · B.C.A.',105,33,{align:'center'});
+  doc.text('Pattabiram, Chennai - 600 072',cx,25,{align:'center'});
+  doc.text('Affiliated to the University of Madras · Re-accredited by NAAC',cx,29.5,{align:'center'});
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Department of Computer Applications · B.C.A.',cx,35,{align:'center'});
   doc.setDrawColor(242,169,0);doc.setLineWidth(.8);doc.line(14,38,196,38);
   doc.setFillColor(31,42,107);doc.rect(14,43,182,9,'F');
   doc.setTextColor(255);doc.setFont('times','bold');doc.setFontSize(13);doc.text(title,105,49,{align:'center'});
@@ -1252,9 +1253,14 @@ const inchName=y=>(INCHARGE[y]||[]).map(id=>USERS[id]?USERS[id].n:id).join(' & '
 const pdfPhoto=(doc,roll)=>{const p=PHOTO[roll];if(p)try{doc.addImage(p,'JPEG',150,60,36,44);doc.rect(150,60,36,44)}catch(e){}};
 function bonaCard(){
   const ay=yearsIcanSee();
-  return `<div class="card"><h3>Bona fide certificate</h3><p class="mut small">Choose a student, then download the certificate as PDF.</p><div class="row"><select id="bfy">${ay.map(v=>`<option value="${v}">${YR[v]} (${v}CA)</option>`).join('')}</select><select id="bfr"></select><button class="btn" id="bfgo" type="button">Download PDF</button></div><p class="err" id="bfe"></p></div>`;
+  return `<div class="card"><h3>Student certificates</h3><p class="mut small">Choose a student, then download a certificate as PDF.</p><div class="row"><select id="bfy">${ay.map(v=>`<option value="${v}">${YR[v]} (${v}CA)</option>`).join('')}</select><select id="bfr"></select><button class="btn" id="bfgo" type="button">Bona fide PDF</button><button class="btn alt" id="atgo" type="button">Attendance PDF</button></div><p class="err" id="bfe"></p></div>`;
 }
 function bonaSetup(){
+  $('#atgo').onclick=async()=>{const e=$('#bfe'),r=$('#bfr').value,y=+$('#bfy').value;e.textContent='';
+    if(!r){e.textContent='Choose a student.';return}
+    try{const R=await rpc('att_day',{p_day:today(),p_year:y}),days=R.total_days||0,hrs=(R.counts||{})[r]||0;
+      await attCertPdf({total_days:days,my_count:hrs},days?Math.min(100,Math.round(hrs*100/(days*5))):0,{roll:r,yr:y})}
+    catch(err){e.textContent=err.message||'Could not make the certificate.'}};
   const fill=()=>{const y=$('#bfy').value;$('#bfr').innerHTML=rollsOf(+y).map(r=>`<option value="${r}">${r} · ${esc(NAMES[r]||'(name not added)')}</option>`).join('')};
   $('#bfy').onchange=fill;fill();
   $('#bfgo').onclick=async()=>{const e=$('#bfe');e.textContent='';const r=$('#bfr').value;
@@ -1275,19 +1281,19 @@ async function bonaPdf(roll,y){
   pdfSign(doc,'Class In-charge: '+inchName(y),'Principal');
   doc.save('BonaFide_'+roll+'.pdf');
 }
-async function attCertPdf(R,mine){
+async function attCertPdf(R,mine,st=me){
   const doc=await pdfDoc();pdfHead(doc,'ATTENDANCE CERTIFICATE');
   doc.setFont('helvetica','normal');doc.setFontSize(12);
   doc.text('This is to certify that the student named below has the attendance recorded in the college register as shown.',20,62,{maxWidth:125});
   const days=R.total_days||0,hrs=R.my_count||0;
   const y1=pdfRows(doc,82,[
-    ['Student name',me.name||me.id],['Roll number',me.roll],['Study year',YR[me.yr]||''],
+    ['Student name',st.name||NAMES[st.roll]||st.id],['Roll number',st.roll],['Study year',YR[st.yr]||''],
     ['Days marked',days],['Hours present',hrs+' of '+(days*5)],['Attendance',mine+'%'],
     ['Date of issue',nice(today())]]);
   doc.setFontSize(10);doc.text('Attendance is counted from the hour-wise register up to the date of issue.',20,y1+8,{maxWidth:170});
-  pdfPhoto(doc,me.roll);
-  pdfSign(doc,'Class In-charge: '+inchName(me.yr),'Principal');
-  doc.save('Attendance_'+me.roll+'.pdf');
+  pdfPhoto(doc,st.roll);
+  pdfSign(doc,'Class In-charge: '+inchName(st.yr),'Principal');
+  doc.save('Attendance_'+st.roll+'.pdf');
 }
 
 /* a login saved by the old (browser-only) version has no server session: send it back to the login page */
