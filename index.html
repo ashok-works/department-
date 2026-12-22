@@ -79,6 +79,7 @@ h3{font-size:1.05rem}
 @media (prefers-reduced-motion:reduce){.lbox{animation:none}}
 .hero{display:flex;align-items:center;gap:16px;background:#4b3f9e;color:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:7px 7px 0 #ff4d94;padding:18px 20px}
 .hero .av{width:72px;height:72px;flex:none;border-radius:50%;border:3px solid #1b1340;background:#ffdf3d;color:#1b1340;display:grid;place-items:center;font:400 1.9rem 'Bungee',Impact,sans-serif;object-fit:cover}
+.hero img.av{width:96px;height:122px;border-radius:14px;object-fit:cover;object-position:top}
 .hero h2{font-size:clamp(1.15rem,4.5vw,1.7rem);overflow-wrap:anywhere}
 .hero p{margin:5px 0 0;opacity:.88;font-size:.9rem}
 .hero.staff{background:#1b1340;box-shadow:7px 7px 0 #2fd6a3}
@@ -462,7 +463,7 @@ const shift=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()
 const liveJobs=()=>{const t=today();return D.jobs.filter(j=>j.d>=shift(t,-7)&&j.d<=shift(t,7)).sort((a,b)=>a.d.localeCompare(b.d))};
 
 function home(){
- const s=staff(),nm=s?'BCA Staff':(nameOf(me.id)||me.roll||me.id),ph=!s&&PHOTO[me.roll];
+ const s=staff(),nm=s?'BCA Staff':(nameOf(me.id)||me.roll||me.id),ph=!s&&(PHOTO[me.roll]||PHOTO[rollFor(me.id)]);
  $('#who').textContent=s?'Staff login':nm+' · '+YR[me.yr];
  $('#hi').className=s?'hero staff':'hero';
  $('#hi').innerHTML=`${ph?`<img class="av" src="${ph}" alt="">`:`<span class="av">${s?'👩‍🏫':esc((nameOf(me.id)||'★')[0])}</span>`}<span><h2>${s?'Welcome, BCA staff':'Hey, '+esc(nm)+'!'}</h2><p>${s?'Staff dashboard · Department of Computer Applications':esc(me.roll||me.id)+' · '+(YR[me.yr]||'')+' · BCA'}</p></span>`;
