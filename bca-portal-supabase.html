@@ -1293,5 +1293,48 @@ async function attCertPdf(R,mine){
 if(me){if(!me.token){try{sessionStorage.removeItem(SK)}catch(e){}location.reload()}else rpc('portal_me').catch(()=>{})}
 
 </script>
+<script>
+/* ===== Circulars ===== */
+(()=>{
+const TYPES={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+const YRS={0:'All years',26:'1st year',25:'2nd year',24:'3rd year'};
+SIC.push(['circ','📢','Circulars']);FIC.push(['circ','📢','Circulars']);
+VIEWS.circ=async el=>{
+ const staff=me.role==='staff',live=mkLive();
+ el.innerHTML=(staff?`<div class="card"><h3>Publish a circular</h3><label>Title</label><input id="cT" maxlength="150"><label>Message (optional)</label><input id="cN" maxlength="500"><label>For</label><select id="cY">${[0,26,25,24].map(y=>`<option value="${y}">${YRS[y]}</option>`).join('')}</select><label>File: PDF, JPG, PNG, WEBP or Word, up to 2 MB</label><input id="cF" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"><br><br><button class="btn" id="cP">Publish</button><p id="cM" class="mut" role="status"></p></div>`:'')+'<div id="cL"><div class="card"><p class="mut">Loading circulars…</p></div></div>';
+ const box=el.querySelector('#cL'),q=s=>el.querySelector(s);
+ const load=async()=>{
+  let L;try{L=await rpc('circ_list')||[]}catch(e){if(live())errBox(box,e);return}
+  if(!live())return;
+  box.innerHTML=L.length?L.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="mut">${new Date(c.created_at).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'})}, ${YRS[c.yr]}</p>${c.note?`<p>${esc(c.note)}</p>`:''}<button class="btn" data-v="${c.id}">View file</button> ${staff?`<button class="btn alt" data-d="${c.id}">Delete</button>`:''}<div></div></div>`).join(''):'<div class="card"><p class="mut">No circulars published yet.</p></div>';
+ };
+ box.onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  try{
+   if(b.dataset.d){if(!confirm('Delete this circular for everyone?'))return;await rpc('circ_delete',{p_id:+b.dataset.d});return load()}
+   b.disabled=true;
+   const f=await rpc('circ_file',{p_id:+b.dataset.v}),bin=atob(f.data),u=URL.createObjectURL(new Blob([Uint8Array.from(bin,c=>c.charCodeAt(0))],{type:f.mime}));
+   const out=b.parentNode.lastElementChild;
+   out.innerHTML=(f.mime.startsWith('image/')?`<p><img src="${u}" alt="Circular" style="max-width:100%"></p>`:'')+`<p>${f.mime==='application/pdf'?`<a href="${u}" target="_blank" rel="noopener">Open PDF</a> &nbsp; `:''}<a href="${u}" download="${esc(f.fname)}">Download ${esc(f.fname)}</a></p>`;
+  }catch(err){b.disabled=false;alert(err.message)}
+ };
+ if(staff)q('#cP').onclick=()=>{
+  const m=q('#cM'),f=q('#cF').files[0],t=q('#cT').value.trim(),say=s=>m.textContent=s;
+  if(!t)return say('Enter a title.');
+  if(!f)return say('Choose a file.');
+  const mime=TYPES[f.name.split('.').pop().toLowerCase()];
+  if(!mime)return say('This file type is not supported.');
+  if(f.size>2*1024*1024)return say('The file is over 2 MB. Choose a smaller one.');
+  const r=new FileReader();
+  r.onload=async()=>{q('#cP').disabled=true;say('Publishing…');
+   try{await rpc('circ_add',{p_title:t,p_note:q('#cN').value.trim(),p_year:+q('#cY').value,p_fname:f.name,p_mime:mime,p_data:r.result.split(',')[1]});say('Published.');q('#cT').value=q('#cN').value=q('#cF').value='';load()}
+   catch(e){say(e.message)}
+   q('#cP').disabled=false};
+  r.readAsDataURL(f)};
+ load();
+};
+if(me&&!$('#app').hidden&&$('#panel').hidden)home();
+})();
+</script>
 </body>
 </html>
